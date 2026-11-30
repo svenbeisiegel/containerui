@@ -158,7 +158,6 @@ document.addEventListener("change", function (e) {
       if (m !== except) m.open = false;
     });
   }
-  window.cuiCloseMenus = closeMenus; // drawer.js: an action started a job
 
   function place(menu) {
     var panel = menu.querySelector(".row-menu-panel");
@@ -209,7 +208,7 @@ document.addEventListener("change", function (e) {
     menu.open = false;
     var s = menu.querySelector("summary");
     if (s) s.focus();
-    e.stopImmediatePropagation(); // the drawer stays open
+    e.stopImmediatePropagation(); // only the menu closes
   }, true);
 
   document.addEventListener("submit", function (e) {
@@ -494,4 +493,87 @@ document.addEventListener("change", function (e) {
     status.textContent = "Uploading…";
     xhr.send(new FormData(form));
   });
+})();
+
+// Toasts (partials.html "toast_stack"): an action of this user finished.
+// Each dismisses itself after 10 seconds, or at once with its close
+// button; the time stops while the pointer or the focus is on it.
+(function () {
+  var LIFE = 10000;
+
+  function dismiss(t) {
+    if (!t.parentNode || t.classList.contains("leaving")) return;
+    t.classList.add("leaving");
+    setTimeout(function () { t.remove(); }, 200);
+  }
+
+  function arm(t) {
+    t.setAttribute("data-armed", "");
+    var left = LIFE, started = 0, timer = null, hover = false, focus = false;
+    function run() {
+      if (timer || hover || focus) return;
+      started = Date.now();
+      timer = setTimeout(function () { dismiss(t); }, left);
+    }
+    function pause() {
+      if (!timer) return;
+      clearTimeout(timer);
+      timer = null;
+      left = Math.max(1000, left - (Date.now() - started));
+    }
+    t.addEventListener("mouseenter", function () { hover = true; pause(); });
+    t.addEventListener("mouseleave", function () { hover = false; run(); });
+    t.addEventListener("focusin", function () { focus = true; pause(); });
+    t.addEventListener("focusout", function () { focus = false; run(); });
+    run();
+  }
+
+  document.body.addEventListener("htmx:afterSettle", function () {
+    document.querySelectorAll("[data-toast]:not([data-armed])").forEach(arm);
+  });
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-toast-close]");
+    if (b) {
+      var t = b.closest("[data-toast]");
+      if (t) t.remove();
+    }
+  });
+})();
+
+// Activity list (partials.html "activity_list"): its polls keep the
+// entries the user opened or closed that way, and follow the log of an
+// entry unless the user scrolled up in it.
+(function () {
+  var state = null;
+
+  function isList(el) { return el && el.id === "activity"; }
+
+  document.body.addEventListener("htmx:beforeSwap", function (e) {
+    if (!isList(e.detail.target)) return;
+    state = {};
+    e.detail.target.querySelectorAll("details[data-job]").forEach(function (d) {
+      var log = d.querySelector("pre.log");
+      state[d.getAttribute("data-job")] = {
+        open: d.open,
+        follow: !log || log.scrollHeight - log.scrollTop - log.clientHeight < 24,
+        top: log ? log.scrollTop : 0
+      };
+    });
+  });
+
+  document.body.addEventListener("htmx:afterSwap", function () {
+    var list = document.getElementById("activity");
+    if (!list || !state) return;
+    list.querySelectorAll("details[data-job]").forEach(function (d) {
+      var st = state[d.getAttribute("data-job")];
+      var log = d.querySelector("pre.log");
+      if (st) d.open = st.open;
+      if (log) log.scrollTop = !st || st.follow ? log.scrollHeight : st.top;
+    });
+    state = null;
+  });
+
+  var list = document.getElementById("activity");
+  if (list) list.querySelectorAll("details[open] pre.log").forEach(function (l) { l.scrollTop = l.scrollHeight; });
 })();

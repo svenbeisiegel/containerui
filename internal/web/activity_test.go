@@ -3,17 +3,13 @@ package web
 import (
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/svenbeisiegel/containerui/internal/jobs"
 )
 
-// activityTitle marks a page that renders the activity side bar.
-const activityTitle = `<h2 id="activity-title">Activity</h2>`
-
-// activity returns the side bar's list.
+// activity returns the list of the Activity tab.
 func (e *env) activity() string {
 	e.t.Helper()
 	w := e.do("GET", "/partials/activity", nil, htmx)
@@ -23,82 +19,81 @@ func (e *env) activity() string {
 	return w.Body.String()
 }
 
-// drawerOpen reports whether a page renders the side bar open.
-func drawerOpen(body string) bool {
-	i := strings.Index(body, `<aside id="activity"`)
-	if i < 0 {
-		return false
+// toasts polls the toasts of the session.
+func (e *env) toasts() *httpResult {
+	e.t.Helper()
+	w := e.do("GET", "/partials/toasts", nil, htmx)
+	if w.Code != http.StatusOK {
+		e.t.Fatalf("GET toasts = %d", w.Code)
 	}
-	tag := body[i : i+strings.Index(body[i:], ">")]
-	return !strings.Contains(tag, " hidden")
+	return &httpResult{Body: w.Body.String(), Trigger: w.Header().Get("HX-Trigger")}
 }
 
-func TestActivityOnPages(t *testing.T) {
+type httpResult struct{ Body, Trigger string }
+
+func toastCount(body string) int { return strings.Count(body, "data-toast>") }
+
+func TestActivityNoDrawer(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	with := []string{
-		"/compose", "/compose/shop", "/compose/new",
-		"/containers", "/containers/new", "/containers/new/scratch", "/containers/web",
-		"/images", "/images/pull",
-		"/volumes", "/volumes/new", "/volumes/data",
-		"/networks", "/networks/new", "/networks/bridge",
-	}
-	for _, path := range with {
+	for _, path := range []string{
+		"/compose", "/compose/shop", "/containers", "/containers/web", "/images", "/images/pull",
+		"/volumes", "/volumes/data", "/networks", "/networks/bridge", "/", "/system",
+	} {
 		w := e.do("GET", path, nil)
 		body := w.Body.String()
-		if w.Code != http.StatusOK || !strings.Contains(body, activityTitle) || !strings.Contains(body, "/static/drawer.js") ||
-			strings.Count(body, `<aside id="activity"`) != 1 {
-			t.Errorf("GET %s = %d: no single side bar", path, w.Code)
+		if w.Code != http.StatusOK {
+			t.Errorf("GET %s = %d", path, w.Code)
+			continue
 		}
-		if strings.Contains(body, "hx-swap-oob") && strings.Contains(body, `id="activity-state" hx-swap-oob`) {
-			t.Errorf("GET %s: out-of-band badge on a full page", path)
+		if strings.Contains(body, "drawer") || strings.Contains(body, "output-handle") {
+			t.Errorf("GET %s still renders the side bar", path)
 		}
-	}
-	for _, path := range []string{"/", "/system", "/system/licenses", "/events"} {
-		w := e.do("GET", path, nil)
-		if w.Code == http.StatusNotFound {
-			continue // no Events page without a journal
+		if strings.Count(body, `id="toasts"`) != 1 || !strings.Contains(body, `hx-get="/partials/toasts"`) {
+			t.Errorf("GET %s: no toast stack", path)
 		}
-		if body := w.Body.String(); strings.Contains(body, `id="activity"`) || strings.Contains(body, "/static/drawer.js") {
-			t.Errorf("GET %s shows the side bar", path)
+		if !strings.Contains(body, `href="/events/activity"`) {
+			t.Errorf("GET %s: the navigation does not link the activity", path)
 		}
 	}
-	if w := e.do("GET", "/partials/activity/images", nil, htmx); w.Code != http.StatusNotFound {
-		t.Errorf("old per-tab route = %d", w.Code)
+	if w := e.do("GET", "/static/drawer.js", nil); w.Code != http.StatusNotFound {
+		t.Errorf("drawer.js = %d", w.Code)
 	}
 }
 
-func TestActivityShared(t *testing.T) {
+func TestActivityPage(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	if a := e.activity(); !strings.Contains(a, "No recent activity.") || !strings.Contains(a, `id="activity-state" hx-swap-oob="true"`) {
-		t.Errorf("empty side bar = %s", a)
+	// Without a journal the Events section is the Activity tab.
+	if w := e.do("GET", "/events", nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/events/activity" {
+		t.Errorf("GET /events = %d %v", w.Code, w.Header())
+	}
+	body := e.do("GET", "/events/activity", nil).Body.String()
+	if !strings.Contains(body, "No recent activity.") || !strings.Contains(body, `id="activity"`) || strings.Contains(body, `class="tabs"`) {
+		t.Errorf("empty activity page = %s", body)
+	}
+	if !strings.Contains(body, `href="/events/activity" aria-current="page"`) {
+		t.Error("the Events navigation item is not current on the Activity tab")
 	}
 
-	// An htmx action reloads and opens the side bar in place.
+	// Actions on other pages are listed, by kind and user.
 	w := e.post("/volumes/prune", nil, htmx)
-	if w.Header().Get("HX-Trigger") != "activity-changed" {
+	if w.Header().Get("HX-Trigger") != "activity-recorded" {
 		t.Errorf("prune trigger = %v", w.Header())
 	}
-	if a := e.activity(); !strings.Contains(a, "Pruned unused volumes.") || !strings.Contains(a, "status-dot succeeded") ||
-		!strings.Contains(a, "admin") || !strings.Contains(a, `<span class="job-kind">Volume</span>`) {
-		t.Errorf("after prune: %s", a)
-	}
-	if drawerOpen(e.do("GET", "/volumes", nil).Body.String()) {
-		t.Error("an htmx action opens the side bar on the next page too")
-	}
-	// Every page shows the same list.
 	e.post("/networks/prune", nil, htmx)
-	for _, path := range []string{"/containers", "/images", "/compose/shop"} {
-		body := e.do("GET", path, nil).Body.String()
-		if !strings.Contains(body, "Pruned unused volumes.") || !strings.Contains(body, "Pruned unused networks.") {
-			t.Errorf("GET %s misses an entry", path)
+	a := e.activity()
+	for _, want := range []string{"Pruned unused volumes.", "Pruned unused networks.", "admin", `<span class="job-kind">Volume</span>`, `class="job succeeded"`} {
+		if !strings.Contains(a, want) {
+			t.Errorf("activity misses %q:\n%s", want, a)
 		}
 	}
+	if body := e.do("GET", "/events/activity", nil).Body.String(); !strings.Contains(body, "Pruned unused volumes.") {
+		t.Error("the page misses an entry")
+	}
 
-	// Clear hides the entries for this user until something new happens.
-	w = e.post("/activity/clear", nil, htmx)
-	if !strings.Contains(w.Body.String(), "No recent activity.") {
+	// Clear hides the entries for this session until something new happens.
+	if w := e.post("/activity/clear", nil, htmx); !strings.Contains(w.Body.String(), "No recent activity.") {
 		t.Errorf("clear: %s", w.Body.String())
 	}
 	mine, myCSRF := e.cookie, e.csrf
@@ -113,12 +108,11 @@ func TestActivityShared(t *testing.T) {
 		t.Errorf("after clear: %s", a)
 	}
 
-	// Without JavaScript, clear goes back to the page it was sent from,
-	// but only to a page of this site.
+	// Without JavaScript, clear goes back to a page of this site.
 	if w := e.post("/activity/clear", url.Values{"return": {"/images?x=1"}}); w.Header().Get("Location") != "/images?x=1" {
 		t.Errorf("clear return = %v", w.Header())
 	}
-	if w := e.post("/activity/clear", url.Values{"return": {"//evil.example/"}}); w.Header().Get("Location") != "/containers" {
+	if w := e.post("/activity/clear", url.Values{"return": {"//evil.example/"}}); w.Header().Get("Location") != "/events/activity" {
 		t.Errorf("foreign clear return = %v", w.Header())
 	}
 	if w := e.do("POST", "/activity/clear", url.Values{}); w.Code != http.StatusForbidden {
@@ -129,7 +123,6 @@ func TestActivityShared(t *testing.T) {
 func TestActivityContainerActions(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	// From the list: recorded, the side bar only refreshes.
 	w := e.post("/containers/web/stop", url.Values{"name": {"web"}}, htmx)
 	if w.Header().Get("HX-Trigger") != "activity-recorded" || !strings.Contains(w.Body.String(), "Container web stopped.") {
 		t.Errorf("stop = %v\n%s", w.Header(), w.Body.String())
@@ -137,68 +130,91 @@ func TestActivityContainerActions(t *testing.T) {
 	if a := e.activity(); !strings.Contains(a, "stop web") || !strings.Contains(a, `<span class="job-kind">Container</span>`) {
 		t.Errorf("after stop: %s", a)
 	}
-	// From the detail page: recorded, the next page keeps it closed.
-	e.post("/containers/web/start", url.Values{"name": {"web"}, "view": {"detail"}})
-	if body := e.do("GET", "/containers/web", nil).Body.String(); drawerOpen(body) || !strings.Contains(body, "start web") {
-		t.Errorf("detail after start: open = %v", drawerOpen(body))
+	// From the detail page: recorded, redirected without a trigger.
+	if w := e.post("/containers/web/start", url.Values{"name": {"web"}, "view": {"detail"}}); w.Header().Get("HX-Trigger") != "" {
+		t.Errorf("detail start trigger = %v", w.Header())
+	}
+	if a := e.activity(); !strings.Contains(a, "start web") {
+		t.Errorf("after start: %s", a)
 	}
 	// A failed action is recorded as failed.
 	e.post("/containers/nope/start", url.Values{"name": {"nope"}}, htmx)
 	if a := e.activity(); !strings.Contains(a, "start nope") || !strings.Contains(a, `class="job failed"`) {
 		t.Errorf("failed start: %s", a)
 	}
-
-	// Creating a container is recorded, also when it fails.
+	// Creating a container is recorded.
 	e.post("/containers", url.Values{"image": {"alpine:latest"}, "name": {"made"}})
 	if a := e.activity(); !strings.Contains(a, "create made") || !strings.Contains(a, "Container made created.") {
 		t.Errorf("create: %s", a)
 	}
-	if body := e.do("GET", "/containers", nil).Body.String(); drawerOpen(body) {
-		t.Error("create opens the side bar")
-	}
 }
-
-var activityClosedRe = regexp.MustCompile(`<aside id="activity"[^>]* hidden>`)
 
 func TestActivityCompose(t *testing.T) {
 	e := newEnv(t)
 	e.login()
+	e.toasts() // the session starts its toasts
 
-	// An htmx action on the list opens the side bar in the browser (event);
-	// the next page load still starts closed.
 	w := e.post("/compose/shop/stop", url.Values{"view": {"list"}}, htmx)
-	if w.Header().Get("HX-Trigger") != "activity-changed" {
+	if w.Header().Get("HX-Trigger") != "activity-recorded" {
 		t.Errorf("stop trigger = %v", w.Header())
 	}
 	e.jobs.Wait()
 	if a := e.activity(); !strings.Contains(a, "shop stop") || !strings.Contains(a, "succeeded") || !strings.Contains(a, `<span class="job-kind">Compose</span>`) {
 		t.Errorf("after stop: %s", a)
 	}
-	if body := e.do("GET", "/compose", nil).Body.String(); !activityClosedRe.MatchString(body) || !strings.Contains(body, "shop stop") {
-		t.Error("list page after an htmx action should start closed and show the entry")
+	// The toast of the finished job lets the compose views reload.
+	if r := e.toasts(); toastCount(r.Body) != 1 || !strings.Contains(r.Body, "shop stop") || !strings.Contains(r.Trigger, "compose-changed") {
+		t.Errorf("toast after stop = %q %s", r.Trigger, r.Body)
+	}
+	if r := e.toasts(); toastCount(r.Body) != 0 || r.Trigger != "" {
+		t.Errorf("second poll = %q %s", r.Trigger, r.Body)
+	}
+}
+
+func TestToasts(t *testing.T) {
+	e := newEnv(t)
+	// What finished before the session began is no toast.
+	e.jobs.Record(volumeJobKind, "old", "admin", []string{"Old action."}, nil)
+	e.cookie = nil
+	e.login()
+	e.do("GET", "/containers", nil)
+	if r := e.toasts(); toastCount(r.Body) != 0 {
+		t.Errorf("toasts after sign-in: %s", r.Body)
 	}
 
-	// The poll that sees the job done lets the compose views reload.
-	if w := e.do("GET", "/partials/activity?running=1", nil, htmx); !strings.Contains(w.Header().Get("HX-Trigger"), "compose-changed") {
-		t.Errorf("finished poll trigger = %v", w.Header())
+	// A quick action is a toast once, also across a redirect.
+	e.post("/volumes/delete", url.Values{"name": {"cache"}})
+	r := e.toasts()
+	if toastCount(r.Body) != 1 || !strings.Contains(r.Body, "Deleted volume cache.") || !strings.Contains(r.Body, "toast succeeded") ||
+		!strings.Contains(r.Body, `data-toast-close`) || !strings.Contains(r.Body, `id="activity-running" class="nav-count" hx-swap-oob="true"`) {
+		t.Errorf("toast after delete: %s", r.Body)
 	}
-	if w := e.do("GET", "/partials/activity", nil, htmx); w.Header().Get("HX-Trigger") != "" {
-		t.Errorf("idle reload trigger = %v", w.Header())
+	if r := e.toasts(); toastCount(r.Body) != 0 {
+		t.Errorf("toast shown twice: %s", r.Body)
 	}
 
-	// A detail-view action redirects; the reload opens the side bar once.
-	e.post("/compose/shop/start", url.Values{"view": {"detail"}}, htmx)
+	// A failure is a toast too; other users' actions are not.
+	e.post("/containers/nope/start", url.Values{"name": {"nope"}}, htmx)
+	e.jobs.Record(volumeJobKind, "theirs", "bob", []string{"Their action."}, nil)
+	r = e.toasts()
+	if toastCount(r.Body) != 1 || !strings.Contains(r.Body, "toast failed") || strings.Contains(r.Body, "Their action.") {
+		t.Errorf("toasts after failure: %s", r.Body)
+	}
+
+	// A background job is a toast when it finishes, with its last line.
+	e.post("/images/pull", url.Values{"ref": {"alpine:3"}})
 	e.jobs.Wait()
-	if body := e.do("GET", "/compose/shop", nil).Body.String(); activityClosedRe.MatchString(body) || !strings.Contains(body, "shop start") {
-		t.Error("detail after action: side bar not open")
+	r = e.toasts()
+	if toastCount(r.Body) != 1 || !strings.Contains(r.Body, "alpine:3") || !strings.Contains(r.Trigger, "images-changed") {
+		t.Errorf("toast after pull = %q %s", r.Trigger, r.Body)
 	}
-	if body := e.do("GET", "/compose/shop", nil).Body.String(); !activityClosedRe.MatchString(body) {
-		t.Error("side bar should open only once after the action")
+
+	// A flood shows the newest few.
+	for i := 0; i < maxToasts+3; i++ {
+		e.post("/volumes/prune", nil, htmx)
 	}
-	for _, path := range []string{"/partials/compose/jobs", "/compose/jobs/clear"} {
-		if w := e.do("GET", path, nil, htmx); w.Code == http.StatusOK && strings.Contains(w.Body.String(), "compose-jobs") {
-			t.Errorf("%s still serves the old drawer", path)
-		}
+	if n := toastCount(e.toasts().Body); n != maxToasts {
+		t.Errorf("flood = %d toasts", n)
 	}
 }
 
@@ -209,6 +225,6 @@ func TestActivityKeepsHistory(t *testing.T) {
 		e.post("/volumes/prune", nil, htmx)
 	}
 	if n := strings.Count(e.activity(), `<details class="job`); n != jobs.MaxHistory {
-		t.Errorf("side bar lists %d entries, want %d", n, jobs.MaxHistory)
+		t.Errorf("activity lists %d entries, want %d", n, jobs.MaxHistory)
 	}
 }

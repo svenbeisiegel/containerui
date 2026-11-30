@@ -215,7 +215,7 @@ func (s *Server) handleContainerUpdate(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	to := "/containers"
+	var to, msg string
 	if err == nil {
 		opts := src.Opts
 		// The container keeps its pull policy; this update only pulls
@@ -227,14 +227,10 @@ func (s *Server) handleContainerUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 		var target string
 		if target, err = s.startRecreate(r, src, opts, "update"); err == nil {
-			sessionFrom(r).SetFlash(fmt.Sprintf("Updating container %s to %s…", src.Name, image))
-			to = "/containers/" + target
+			msg, to = fmt.Sprintf("Updating container %s to %s…", src.Name, image), "/containers/"+target
 		}
 	}
-	if err != nil {
-		sessionFrom(r).SetFlash(userError(err))
-	}
-	redirect(w, r, to)
+	s.recreateAnswer(w, r, to, msg, err)
 }
 
 // ---- recreate ----
@@ -249,21 +245,43 @@ func (s *Server) handleContainerRecreate(w http.ResponseWriter, r *http.Request)
 	if err == nil {
 		err = managedError(src)
 	}
-	to := "/containers"
+	var to, msg string
 	if err == nil {
 		opts := src.Opts
 		opts.Start = src.Running
 		s.setPullLabel(&opts, opts.Pull)
 		var target string
 		if target, err = s.startRecreate(r, src, opts, "recreate"); err == nil {
-			sessionFrom(r).SetFlash(fmt.Sprintf("Recreating container %s…", src.Name))
-			to = "/containers/" + target
+			msg, to = fmt.Sprintf("Recreating container %s…", src.Name), "/containers/"+target
 		}
 	}
 	if err != nil {
 		s.log.Warn("container recreate refused", "id", id, "user", sessionFrom(r).Username, "error", err)
-		sessionFrom(r).SetFlash(userError(err))
 	}
+	s.recreateAnswer(w, r, to, msg, err)
+}
+
+// recreateAnswer answers an update or recreate that started (msg, the
+// container page to) or was refused (err). Sent from the container list
+// (view=list) it stays there: htmx gets the list again, and a toast tells
+// when the job is done. Otherwise it goes to the container page, or to
+// the list when refused.
+func (s *Server) recreateAnswer(w http.ResponseWriter, r *http.Request, to, msg string, err error) {
+	f := &flash{Msg: msg}
+	if err != nil {
+		f, to = errFlash(err), "/containers"
+	}
+	if r.PostFormValue("view") == "list" {
+		to = "/containers"
+		if isHTMX(r) {
+			if err == nil {
+				activityChanged(w, r)
+			}
+			s.renderPartial(w, "containers_table", s.loadContainers(r, f))
+			return
+		}
+	}
+	sessionFrom(r).SetFlash(f.Msg)
 	redirect(w, r, to)
 }
 

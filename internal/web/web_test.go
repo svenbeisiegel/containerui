@@ -247,12 +247,13 @@ func TestPagesRender(t *testing.T) {
 		"/containers/new/scratch":  {`name="image"`, "alpine:latest", "bridge"},
 		"/containers/new?image=x":  {`value="x"`},
 		"/containers/c0ffee000001": {"Inspect", "nginx:1.27", "Restart"},
-		"/images":                  {`href="/images/pull"`, "alpine", "nginx", "Tag…", `class="badge ok wide-only" title="In use by`, "Warning: this image is in use", activityTitle, "/static/drawer.js"},
-		"/images/pull":             {"Pull Image", `action="/images/pull"`, `name="ref"`, activityTitle},
+		"/images":                  {`href="/images/pull"`, "alpine", "nginx", "Tag…", `class="badge ok wide-only" title="In use by`, "Warning: this image is in use"},
+		"/images/pull":             {"Pull Image", `action="/images/pull"`, `name="ref"`, "Events → Activity"},
 		"/partials/images":         {`id="images"`},
-		"/partials/activity":       {`id="activity-jobs"`},
-		"/volumes":                 {`href="/volumes/new"`, "Prune volumes", "--all", "cache", `href="/volumes/data"`, `href="/containers/web"`, `id="volume-backup-form"`, `href="/volumes/restore"`, `form="volume-backup-form"`, activityTitle},
-		"/volumes/new":             {"Create Volume", `action="/volumes"`, `name="driver"`, `name="opt_type"`, `name="opt_device"`, `name="opt_o"`, activityTitle},
+		"/partials/activity":       {`id="activity"`},
+		"/events/activity":         {`id="activity"`, "No recent activity."},
+		"/volumes":                 {`href="/volumes/new"`, "Prune volumes", "--all", "cache", `href="/volumes/data"`, `href="/containers/web"`, `id="volume-backup-form"`, `href="/volumes/restore"`, `form="volume-backup-form"`},
+		"/volumes/new":             {"Create Volume", `action="/volumes"`, `name="driver"`, `name="opt_type"`, `name="opt_device"`, `name="opt_o"`},
 		"/partials/volumes":        {`id="volumes"`, "cache"},
 		"/volumes/data":            {"Inspect", "/var/lib/docker/volumes/data/_data", "web", `action="/volumes/backup"`},
 	}
@@ -363,22 +364,22 @@ func TestCreateContainer(t *testing.T) {
 func TestImageActions(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	// From the pull page: back to the list with the drawer open.
+	// From the pull page: back to the list with a flash.
 	w := e.post("/images/pull", url.Values{"ref": {"busybox:1.36"}})
 	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/images" {
 		t.Fatalf("pull = %d %v", w.Code, w.Header())
 	}
 	e.jobs.Wait()
-	if body := e.do("GET", "/images", nil).Body.String(); !drawerOpen(body) || !strings.Contains(body, "busybox:1.36") {
-		t.Errorf("images after pull: drawer open = %v", drawerOpen(body))
+	if body := e.do("GET", "/images", nil).Body.String(); !strings.Contains(body, "Pulling busybox:1.36") || !strings.Contains(body, "busybox") {
+		t.Errorf("images after pull:\n%s", body)
 	}
-	w = e.do("GET", "/partials/activity?running=1", nil, htmx)
-	if !strings.Contains(w.Body.String(), "succeeded") || !strings.Contains(w.Header().Get("HX-Trigger"), "images-changed") || strings.Contains(w.Body.String(), "every 1s") {
+	w = e.do("GET", "/partials/activity", nil, htmx)
+	if !strings.Contains(w.Body.String(), "succeeded") || !strings.Contains(w.Body.String(), "busybox:1.36") || strings.Contains(w.Body.String(), "every 1s") {
 		t.Errorf("pulls after completion = %s / %v", w.Body.String(), w.Header())
 	}
-	// From the update buttons in the table: the drawer opens in place.
+	// From the update buttons in the table: no answer but the trigger.
 	w = e.post("/images/pull", url.Values{"ref": {"busybox:1.37"}}, htmx)
-	if w.Code != http.StatusOK || w.Header().Get("HX-Trigger") != "activity-changed" || w.Body.Len() != 0 {
+	if w.Code != http.StatusOK || w.Header().Get("HX-Trigger") != "activity-recorded" || w.Body.Len() != 0 {
 		t.Errorf("htmx pull = %d %v", w.Code, w.Header())
 	}
 	e.jobs.Wait()
@@ -434,7 +435,7 @@ func TestVolumeActions(t *testing.T) {
 	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/volumes" {
 		t.Fatalf("create = %d\n%s", w.Code, w.Body.String())
 	}
-	if body := e.do("GET", "/volumes", nil).Body.String(); !strings.Contains(body, "Volume logs created.") || !strings.Contains(body, "vhd") || !drawerOpen(body) {
+	if body := e.do("GET", "/volumes", nil).Body.String(); !strings.Contains(e.activity(), "Volume logs created.") || !strings.Contains(body, "vhd") {
 		t.Errorf("created volume not shown:\n%s", body)
 	}
 	w = e.post("/volumes", url.Values{"name": {"bad name"}, "options": {"size=1G"}})

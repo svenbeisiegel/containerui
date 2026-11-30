@@ -351,7 +351,7 @@ button.block { width: 100%; padding: .6rem 1rem; }
 .actions { display: inline-flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; }
 .actions form { margin: 0; }
 /* Header menu (volumes.html "Prune volumes"): the summary is a button, the
-   form drops down below it; drawer.js closes it on an outside click. */
+   form drops down below it; app.js closes it on an outside click. */
 details.menu { position: relative; }
 details.menu > summary { list-style: none; }
 details.menu > summary::-webkit-details-marker { display: none; }
@@ -670,21 +670,7 @@ ul.kv { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; ove
 .problems ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
 .problem { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; font-size: .88rem; }
 .problem button.link { font-family: var(--mono); font-size: .8rem; }
-/* Activity side bar (partials.html "activity_drawer", rendered by the
-   layout): fixed on the right over the content, closed by default; the
-   handle on the right edge opens it (drawer.js). */
-.output-handle {
-  position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 19;
-  width: 28px; height: 84px; padding: 0; min-height: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem;
-  background: var(--surface); color: var(--muted);
-  border: 1px solid var(--border-strong); border-right: 0; border-radius: 10px 0 0 10px;
-  box-shadow: -4px 0 14px rgb(0 0 0 / .14);
-}
-.output-handle:hover { color: var(--accent); border-color: var(--accent); width: 32px; }
-.output-handle .chev { font-size: 1.4rem; line-height: 1; }
-.drawer:not([hidden]) + .output-handle { display: none; }
-body:has(> .output-handle) main { padding-right: calc(1.25rem + 28px); } /* keep content clear of the handle */
+/* Activity (partials.html "activity_list", Events → Activity). */
 .status-dot { display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
 .status-dot.running { background: var(--mitel-yellow); }
 .status-dot.succeeded { background: var(--ok); }
@@ -692,29 +678,44 @@ body:has(> .output-handle) main { padding-right: calc(1.25rem + 28px); } /* keep
   .status-dot.running { animation: status-pulse 1.2s ease-in-out infinite; }
 }
 @keyframes status-pulse { 50% { opacity: .35; } }
-.drawer {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 20;
-  width: min(560px, 100vw); display: flex; flex-direction: column;
-  background: var(--surface); color: var(--text);
-  border-left: 1px solid var(--border-strong);
-  box-shadow: -8px 0 28px rgb(0 0 0 / .18);
-}
-.drawer[hidden] { display: none; }
-.drawer-head { display: flex; align-items: center; gap: .6rem; padding: .85rem 1rem .85rem 1.25rem; border-bottom: 1px solid var(--border); }
-.drawer-head h2 { margin: 0 auto 0 0; font-size: 1.1rem; }
-.drawer-head form { margin: 0; }
-.drawer-close { font-size: 1.35rem; line-height: 1; padding: .25rem .6rem; }
-.drawer-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .6rem; padding: 1rem 1.25rem 1.25rem; overflow: auto; }
-.drawer-body .job-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
-.drawer-body .job-head .small { flex-basis: 100%; }
-.drawer-body .flash { margin: 0; }
-.drawer-body pre.log { flex: 1; min-height: 6rem; max-height: none; margin: 0; }
-.drawer-body .empty { margin: 0; }
-.activity-list { gap: 0; }
+.status-dot.nav-dot { display: inline-block; margin-left: .4rem; vertical-align: middle; }
+.activity-list { display: flex; flex-direction: column; }
 .activity-list .job:first-child { margin-top: 0; }
-.activity-list .job .flash { margin-top: .5rem; }
-.activity-list .job pre.log { min-height: 0; max-height: 320px; }
-.activity-list .job-kind { font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.activity-list .job .flash { margin: .5rem 0 0; }
+.activity-list .job pre.log { min-height: 0; max-height: 320px; margin-bottom: 0; }
+.activity-list .empty { margin: 0; }
+.job-kind { font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+
+/* Tabs of a section (partials.html "events_tabs"). */
+.tabs { display: flex; gap: .25rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.tabs a { padding: .5rem .9rem; color: var(--muted); font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { color: var(--text); text-decoration: none; }
+.tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Toasts (partials.html "toast_stack"): bottom right, newest at the
+   bottom; app.js dismisses them. */
+.toasts {
+  position: fixed; right: 1rem; bottom: 1rem; z-index: 30;
+  display: flex; flex-direction: column; gap: .5rem;
+  width: min(360px, calc(100vw - 2rem)); pointer-events: none;
+}
+.toast {
+  pointer-events: auto; background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); border-left: 4px solid var(--ok);
+  border-radius: var(--radius-sm); padding: .6rem .75rem; box-shadow: 0 6px 22px rgb(0 0 0 / .18);
+  display: grid; gap: .25rem;
+}
+.toast.failed { border-left-color: var(--bad); }
+.toast-head { display: flex; align-items: center; gap: .5rem; }
+.toast-close { margin-left: auto; font-size: 1.2rem; line-height: 1; padding: 0 .45rem; min-height: 0; border: 0; background: none; color: var(--muted); }
+.toast-close:hover { color: var(--text); }
+.toast-target { font-size: .85rem; overflow-wrap: anywhere; }
+.toast-msg { margin: 0; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.toast.leaving { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: toast-in .2s ease-out; transition: opacity .2s; }
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(.5rem); } }
 
 @media (max-width: 720px) {
   .fields { grid-template-columns: minmax(0, 1fr); }

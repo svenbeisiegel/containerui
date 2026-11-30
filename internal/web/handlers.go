@@ -269,13 +269,12 @@ func (s *Server) handleContainerAction(w http.ResponseWriter, r *http.Request) {
 		s.log.Info("container action", "action", action, "id", id, "user", sessionFrom(r).Username)
 		f = okFlash("Container %s %s.", name, done)
 	}
-	// Listed in the activity side bar, which stays closed: the flash is
-	// the answer.
+	// Recorded under Events → Activity; the flash and a toast answer.
 	redirecting := !isHTMX(r) || r.PostFormValue("view") == "detail"
 	if err != nil {
-		s.recordActivity(w, r, containerJobKind, action+" "+name, "", f.Msg, nil, redirecting, false)
+		s.recordActivity(w, r, containerJobKind, action+" "+name, "", f.Msg, nil, redirecting)
 	} else {
-		s.recordActivity(w, r, containerJobKind, action+" "+name, f.Msg, "", nil, redirecting, false)
+		s.recordActivity(w, r, containerJobKind, action+" "+name, f.Msg, "", nil, redirecting)
 	}
 
 	// Detail page and non-JS clients get a redirect; the list gets a fresh table.
@@ -432,7 +431,7 @@ func (s *Server) handleContainerCreate(w http.ResponseWriter, r *http.Request) {
 			if opts.Start {
 				msg = fmt.Sprintf("Container %s created and started.", name)
 			}
-			s.recordActivity(w, r, containerJobKind, "create "+name, msg, "", nil, true, false)
+			s.recordActivity(w, r, containerJobKind, "create "+name, msg, "", nil, true)
 			if attach {
 				http.Redirect(w, r, "/containers/"+id+"/attach?start=1", http.StatusSeeOther)
 				return
@@ -447,7 +446,7 @@ func (s *Server) handleContainerCreate(w http.ResponseWriter, r *http.Request) {
 			if name == "" {
 				name = shortID(id)
 			}
-			s.recordActivity(w, r, containerJobKind, "create "+name, "", "Created, but not started: "+userError(err), nil, true, false)
+			s.recordActivity(w, r, containerJobKind, "create "+name, "", "Created, but not started: "+userError(err), nil, true)
 			sessionFrom(r).SetFlash(userError(err))
 			http.Redirect(w, r, "/containers/"+id, http.StatusSeeOther)
 			return
@@ -460,7 +459,7 @@ func (s *Server) handleContainerCreate(w http.ResponseWriter, r *http.Request) {
 		if target == "" {
 			target = opts.Image
 		}
-		s.recordActivity(w, r, containerJobKind, "create "+target, "", userError(err), nil, true, false)
+		s.recordActivity(w, r, containerJobKind, "create "+target, "", userError(err), nil, true)
 	}
 	w.WriteHeader(http.StatusUnprocessableEntity)
 	s.render(w, "container_new", s.newPage(r, "Create container", "containers", s.newContainerView(r.Context(), f, userError(err))))
@@ -778,7 +777,7 @@ func (s *Server) handleImageCheckUpdates(w http.ResponseWriter, r *http.Request)
 			}
 			return s.pullUpdates(ctx, user, progress)
 		})
-		s.openActivity(w, r, !isHTMX(r))
+		activityChanged(w, r)
 	case s.updates.CheckNow():
 		s.log.Info("image update check started", "user", user)
 	}
@@ -839,12 +838,13 @@ func (s *Server) handleImagePull(w http.ResponseWriter, r *http.Request) {
 		return s.pullImage(ctx, ref, user, progress)
 	})
 	if isHTMX(r) {
-		// The update buttons in the image table: open the drawer in place.
-		s.openActivity(w, r, false)
+		// The update buttons in the image table: the pull runs, the toast
+		// tells when it is done.
+		activityChanged(w, r)
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	s.openActivity(w, r, true)
+	sessionFrom(r).SetFlash(fmt.Sprintf("Pulling %s… You get a notice when it is done; follow it under Events → Activity.", ref))
 	http.Redirect(w, r, "/images", http.StatusSeeOther)
 }
 
@@ -905,10 +905,10 @@ func (s *Server) pullUpdates(ctx context.Context, user string, progress func(str
 	return nil
 }
 
-// imageResult records an image action in the activity side bar and answers
+// imageResult records an image action in the Activity tab and answers
 // with a fresh table (htmx) or a redirect to the list.
 func (s *Server) imageResult(w http.ResponseWriter, r *http.Request, target, msg, errMsg string, out []string) {
-	s.recordActivity(w, r, imageJobKind, target, msg, errMsg, out, !isHTMX(r), true)
+	s.recordActivity(w, r, imageJobKind, target, msg, errMsg, out, !isHTMX(r))
 	if !isHTMX(r) {
 		http.Redirect(w, r, "/images", http.StatusSeeOther)
 		return
@@ -919,7 +919,7 @@ func (s *Server) imageResult(w http.ResponseWriter, r *http.Request, target, msg
 // imageDetailResult answers an action sent from an image's detail page:
 // record it and go to the page to, where the flash shows the outcome.
 func (s *Server) imageDetailResult(w http.ResponseWriter, r *http.Request, target, msg, errMsg, to string) {
-	s.recordActivity(w, r, imageJobKind, target, msg, errMsg, nil, true, true)
+	s.recordActivity(w, r, imageJobKind, target, msg, errMsg, nil, true)
 	redirect(w, r, to)
 }
 
@@ -1196,14 +1196,14 @@ func (s *Server) handleVolumeCreate(w http.ResponseWriter, r *http.Request) {
 	if f.Name == "" {
 		name = shortID(name)
 	}
-	s.recordActivity(w, r, volumeJobKind, "create "+name, fmt.Sprintf("Volume %s created.", name), "", nil, true, true)
+	s.recordActivity(w, r, volumeJobKind, "create "+name, fmt.Sprintf("Volume %s created.", name), "", nil, true)
 	redirect(w, r, "/volumes")
 }
 
-// volumeResult records a volume action in the activity side bar and answers
+// volumeResult records a volume action in the Activity tab and answers
 // with a fresh table (htmx) or a redirect to the list.
 func (s *Server) volumeResult(w http.ResponseWriter, r *http.Request, target, msg, errMsg string, out []string) {
-	s.recordActivity(w, r, volumeJobKind, target, msg, errMsg, out, !isHTMX(r), true)
+	s.recordActivity(w, r, volumeJobKind, target, msg, errMsg, out, !isHTMX(r))
 	if !isHTMX(r) {
 		http.Redirect(w, r, "/volumes", http.StatusSeeOther)
 		return
@@ -1230,7 +1230,7 @@ func (s *Server) handleVolumeDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.PostFormValue("view") == "detail" {
 		// Back to the detail page on failure, to the list once it is gone.
-		s.recordActivity(w, r, volumeJobKind, "delete "+name, msg, errMsg, nil, true, true)
+		s.recordActivity(w, r, volumeJobKind, "delete "+name, msg, errMsg, nil, true)
 		to := "/volumes"
 		if err != nil {
 			to = "/volumes/" + url.PathEscape(name)

@@ -362,13 +362,13 @@ func (s *Server) handleVolumeFileSave(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Warn("volume file save failed", "volume", volume, "path", file, "error", err)
 		if !errors.Is(err, runtime.ErrChanged) {
-			s.recordActivity(w, r, volumeJobKind, target, "", userError(err), nil, true, false)
+			s.recordActivity(w, r, volumeJobKind, target, "", userError(err), nil, true)
 		}
 		writeJSON(w, fileStatus(err), map[string]any{"error": userError(err), "changed": errors.Is(err, runtime.ErrChanged)})
 		return
 	}
 	s.log.Info("volume file saved", "volume", volume, "path", file, "bytes", len(body), "user", user)
-	s.recordActivity(w, r, volumeJobKind, target, fmt.Sprintf("Saved %s (%s).", file, humanBytes(uint64(len(body)))), "", nil, true, false)
+	s.recordActivity(w, r, volumeJobKind, target, fmt.Sprintf("Saved %s (%s).", file, humanBytes(uint64(len(body)))), "", nil, true)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"mtime": e.ModTime.Unix(), "size": e.Size,
 		"mode": fmt.Sprintf("%04o", unixOctal(e.Mode)), "owner": fmt.Sprintf("%d:%d", e.UID, e.GID),
@@ -387,7 +387,7 @@ func (s *Server) filesResult(w http.ResponseWriter, r *http.Request, vb runtime.
 	} else {
 		s.log.Info("volume file action", "volume", volume, "action", target, "user", sessionFrom(r).Username)
 	}
-	s.recordActivity(w, r, volumeJobKind, volume+": "+target, msg, errMsg, nil, !isHTMX(r), false)
+	s.recordActivity(w, r, volumeJobKind, volume+": "+target, msg, errMsg, nil, !isHTMX(r))
 	if !isHTMX(r) {
 		sessionFrom(r).SetFlash(f.Msg)
 		http.Redirect(w, r, filesURL(volume, "", dir), http.StatusSeeOther)
@@ -435,7 +435,7 @@ func (s *Server) handleVolumeNewFile(w http.ResponseWriter, r *http.Request) {
 		s.filesResult(w, r, vb, volume, dir, "create /"+p, "", err)
 		return
 	}
-	s.recordActivity(w, r, volumeJobKind, volume+": create /"+p, "Created file "+name+".", "", nil, true, false)
+	s.recordActivity(w, r, volumeJobKind, volume+": create /"+p, "Created file "+name+".", "", nil, true)
 	redirect(w, r, filesURL(volume, "edit", p))
 }
 
@@ -530,7 +530,7 @@ func (s *Server) handleVolumeUpload(w http.ResponseWriter, r *http.Request) {
 			errMsg = msg + " " + errMsg
 		}
 	}
-	s.recordActivity(w, r, volumeJobKind, volume+": upload to /"+dir, msg, errMsg, nil, true, false)
+	s.recordActivity(w, r, volumeJobKind, volume+": upload to /"+dir, msg, errMsg, nil, true)
 	if errMsg == "" {
 		// The page shows it after the script reloads; errors the script
 		// shows itself.

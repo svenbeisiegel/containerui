@@ -48,7 +48,8 @@ type Job struct {
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished"`
 
-	seq uint64 // creation order; clock resolution can make Started equal
+	seq  uint64 // creation order; clock resolution can make Started equal
+	done uint64 // finish order, 0 while running
 }
 
 func (j Job) Done() bool { return j.Status != Running }
@@ -57,15 +58,20 @@ func (j Job) Done() bool { return j.Status != Running }
 // higher Seq even when the clock gives both the same Started time.
 func (j Job) Seq() uint64 { return j.seq }
 
+// DoneSeq is the job's finish order within its manager, 0 while it runs:
+// a job that finished later has a higher DoneSeq.
+func (j Job) DoneSeq() uint64 { return j.done }
+
 // Func is the work a job performs; it reports progress lines via progress.
 type Func func(ctx context.Context, progress func(line string)) error
 
 type Manager struct {
-	ctx  context.Context
-	mu   sync.Mutex
-	jobs map[string]*Job
-	seq  uint64
-	wg   sync.WaitGroup
+	ctx     context.Context
+	mu      sync.Mutex
+	jobs    map[string]*Job
+	seq     uint64
+	doneSeq uint64
+	wg      sync.WaitGroup
 
 	// Persistence (see Persist): path is the file, gen counts the changes
 	// of finished jobs under mu, saved is the gen last written under saveMu.
@@ -111,6 +117,8 @@ func (m *Manager) Start(kind, target, owner string, fn Func) Job {
 		})
 		m.mu.Lock()
 		j.Finished = time.Now()
+		m.doneSeq++
+		j.done = m.doneSeq
 		if err != nil {
 			j.Status, j.Error = Failed, err.Error()
 		} else {
@@ -140,6 +148,8 @@ func (m *Manager) Record(kind, target, owner string, lines []string, err error) 
 	m.mu.Lock()
 	m.seq++
 	j.seq = m.seq
+	m.doneSeq++
+	j.done = m.doneSeq
 	m.jobs[j.ID] = j
 	m.prune()
 	c := j.copy()
@@ -171,6 +181,40 @@ func (m *Manager) List(kinds ...string) []Job {
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].seq > out[b].seq })
 	return out
+}
+
+// LastDone is the DoneSeq of the job that finished last, 0 if none did.
+func (m *Manager) LastDone() uint64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.doneSeq
+}
+
+// FinishedSince returns the jobs of owner and the given kinds that
+// finished after the job with DoneSeq after, in the order they finished.
+func (m *Manager) FinishedSince(after uint64, owner string, kinds ...string) []Job {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Job
+	for _, j := range m.jobs {
+		if j.done > after && j.Owner == owner && slices.Contains(kinds, j.Kind) {
+			out = append(out, j.copy())
+		}
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].done < out[b].done })
+	return out
+}
+
+// AnyRunning reports whether a job of the given kinds runs.
+func (m *Manager) AnyRunning(kinds ...string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, j := range m.jobs {
+		if !j.Done() && slices.Contains(kinds, j.Kind) {
+			return true
+		}
+	}
+	return false
 }
 
 // Wait blocks until all running jobs have returned.
@@ -248,6 +292,8 @@ func (m *Manager) Persist(path string, onErr func(error)) error {
 		}
 		m.seq++
 		j.seq = m.seq
+		m.doneSeq++
+		j.done = m.doneSeq
 		m.jobs[j.ID] = &j
 	}
 	m.prune()

@@ -195,7 +195,7 @@ func (s *Server) Close() {
 }
 
 func (s *Server) parseTemplates() error {
-	pages := []string{"login", "login_mfa", "login_mfa_setup", "account", "dashboard", "containers", "container_choose", "container_import", "container_new", "container_detail", "images", "image_detail", "image_pull", "volumes", "volume_new", "volume_detail", "volume_restore", "volume_files", "volume_edit", "compose", "compose_new", "compose_detail", "networks", "network_new", "network_detail", "system", "events",
+	pages := []string{"login", "login_mfa", "login_mfa_setup", "account", "dashboard", "containers", "container_choose", "container_import", "container_new", "container_detail", "images", "image_detail", "image_pull", "volumes", "volume_new", "volume_detail", "volume_restore", "volume_files", "volume_edit", "compose", "compose_new", "compose_detail", "networks", "network_new", "network_detail", "system", "events", "activity",
 		"kube_dashboard", "kube_workloads", "kube_workload", "kube_pods", "kube_pod", "kube_services", "kube_service", "kube_storage", "kube_pvc", "kube_nodes", "kube_node", "kube_cluster_events"}
 	for _, p := range pages {
 		t, err := template.New(p).Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/partials.html", "templates/kube_partials.html", "templates/"+p+".html")
@@ -250,7 +250,9 @@ func (s *Server) Handler() http.Handler {
 	} else {
 		s.registerRuntimeRoutes(authed)
 	}
+	authed.HandleFunc("GET /events/activity", s.handleActivity)
 	authed.HandleFunc("GET /partials/activity", s.handleActivityPartial)
+	authed.HandleFunc("GET /partials/toasts", s.handleToasts)
 	authed.HandleFunc("POST /activity/clear", s.handleActivityClear)
 	authed.HandleFunc("GET /system", s.handleSystem)
 	authed.HandleFunc("GET /partials/system", s.handleSystemPartial)
@@ -526,8 +528,10 @@ type page struct {
 	// of unread events.
 	HasEvents    bool
 	EventsUnread int
-	// Activity is the side bar of the pages that show it (activity.go).
-	Activity *activityView
+	// HasActivity shows the Activity tab of the Events section
+	// (activity.go); ActivityRunning the dot of a running entry.
+	HasActivity     bool
+	ActivityRunning bool
 }
 
 type flash struct {
@@ -569,7 +573,10 @@ func (s *Server) newPage(r *http.Request, title, active string, data any) page {
 			p.Flash = &flash{Msg: f}
 		}
 	}
-	p.Activity = s.pageActivity(r, active)
+	if p.User != "" && s.hasActivity() {
+		p.HasActivity, p.ActivityRunning = true, s.activityRunning()
+		s.startToasts(r)
+	}
 	return p
 }
 

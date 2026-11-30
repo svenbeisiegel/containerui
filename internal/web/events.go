@@ -86,6 +86,11 @@ func (s *Server) requireEvents(w http.ResponseWriter) bool {
 }
 
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
+	if s.events == nil && s.hasActivity() {
+		// No host errors here: the Events section is its Activity tab.
+		http.Redirect(w, r, "/events/activity", http.StatusSeeOther)
+		return
+	}
 	if !s.requireEvents(w) {
 		return
 	}

@@ -281,8 +281,8 @@ func TestImageCheckUpdatesPull(t *testing.T) {
 	}
 
 	w := e.post("/images/check-updates", url.Values{"pull": {"true"}}, htmx)
-	if w.Header().Get("HX-Trigger") != "activity-changed" {
-		t.Errorf("HX-Trigger = %q, want the activity drawer opened", w.Header().Get("HX-Trigger"))
+	if w.Header().Get("HX-Trigger") != "activity-recorded" {
+		t.Errorf("HX-Trigger = %q, want the activity polled", w.Header().Get("HX-Trigger"))
 	}
 	if body := w.Body.String(); !strings.Contains(body, "Checking for updates") {
 		t.Errorf("response does not show the running check:\n%s", body)
@@ -293,10 +293,10 @@ func TestImageCheckUpdatesPull(t *testing.T) {
 	if want := []string{"pull alpine:latest", "pull nginx:1.28"}; !slices.Equal(got, want) {
 		t.Errorf("pulls = %v, want %v", got, want)
 	}
-	drawer := e.do("GET", "/partials/activity", nil, htmx).Body.String()
+	list := e.do("GET", "/partials/activity", nil, htmx).Body.String()
 	for _, want := range []string{"check for updates and pull", "Pulling nginx:1.28 (newest minor version of nginx:1.27)", "Pulled 2 images."} {
-		if !strings.Contains(drawer, want) {
-			t.Errorf("activity misses %q:\n%s", want, drawer)
+		if !strings.Contains(list, want) {
+			t.Errorf("activity misses %q:\n%s", want, list)
 		}
 	}
 }
@@ -451,4 +451,48 @@ func TestContainerDetailDuringRecreate(t *testing.T) {
 	if !notFound() {
 		t.Error("inspect error after the recreate job finished is not shown")
 	}
+}
+
+// Update and Recreate sent from the container list keep the list: htmx
+// gets the table with a flash, a plain post goes back to /containers.
+func TestRecreateFromListStays(t *testing.T) {
+	e, _, _ := newUpdateEnv(t)
+	list := e.do("GET", "/partials/containers", nil, htmx).Body.String()
+	for _, want := range []string{
+		`hx-post="/containers/c0ffee000001/recreate" hx-target="#containers" hx-swap="outerHTML"`,
+		`hx-post="/containers/c0ffee000001/update" hx-target="#containers" hx-swap="outerHTML"`,
+	} {
+		if !strings.Contains(list, want) {
+			t.Errorf("list misses %q", want)
+		}
+	}
+	if page := e.do("GET", "/containers/c0ffee000001", nil).Body.String(); !strings.Contains(page, `hx-post="/containers/c0ffee000001/recreate" hx-swap="none"`) {
+		t.Error("detail page recreate should not target the list")
+	}
+
+	w := e.post("/containers/c0ffee000001/update", url.Values{"image": {"nginx:1.28"}, "view": {"list"}}, htmx)
+	if w.Header().Get("HX-Redirect") != "" || w.Header().Get("HX-Trigger") != "activity-recorded" ||
+		!strings.Contains(w.Body.String(), `id="containers"`) || !strings.Contains(w.Body.String(), "Updating container web to nginx:1.28…") {
+		t.Fatalf("update from list = %v\n%s", w.Header(), w.Body.String())
+	}
+	e.jobs.Wait()
+	if c := e.container("web"); c == nil || c.Image != "nginx:1.28" {
+		t.Fatalf("updated container = %+v", c)
+	}
+
+	w = e.post("/containers/"+e.container("web").ID+"/recreate", url.Values{"view": {"list"}}, htmx)
+	if w.Header().Get("HX-Redirect") != "" || !strings.Contains(w.Body.String(), "Recreating container web…") {
+		t.Errorf("recreate from list = %v\n%s", w.Header(), w.Body.String())
+	}
+	e.jobs.Wait()
+	// Refused: the error in the list, no trigger.
+	w = e.post("/containers/nope/recreate", url.Values{"view": {"list"}}, htmx)
+	if w.Header().Get("HX-Trigger") != "" || !strings.Contains(w.Body.String(), `class="flash error"`) {
+		t.Errorf("refused recreate from list = %v\n%s", w.Header(), w.Body.String())
+	}
+	// Without JavaScript, back to the list.
+	if w := e.post("/containers/"+e.container("web").ID+"/recreate", url.Values{"view": {"list"}}); w.Header().Get("Location") != "/containers" {
+		t.Errorf("plain recreate from list = %v", w.Header())
+	}
+	e.jobs.Wait()
 }

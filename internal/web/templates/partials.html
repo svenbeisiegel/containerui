@@ -227,16 +227,18 @@
   {{template "actions_sep" $menu}}
   <a class="button" href="/containers/{{$c.ID}}/edit">Edit</a>
   {{$pull := or (index $c.Labels "containerui.pull") "missing"}}
-  <form method="post" action="/containers/{{$c.ID}}/recreate" hx-post="/containers/{{$c.ID}}/recreate" hx-swap="none" hx-disabled-elt="find button"
+  <form method="post" action="/containers/{{$c.ID}}/recreate" hx-post="/containers/{{$c.ID}}/recreate" {{if eq .View "list"}}hx-target="#containers" hx-swap="outerHTML"{{else}}hx-swap="none"{{end}} hx-disabled-elt="find button"
         hx-confirm="Recreate container {{$c.Name}}? It is stopped, removed and created again with the same settings; volumes are kept. {{if eq $pull "always"}}Pull policy always: {{$c.Image}} is pulled first.{{else if eq $pull "never"}}Pull policy never: the local image is used.{{else}}Pull policy missing: the local image is used, pulled only if it is gone.{{end}}">
     <input type="hidden" name="csrf" value="{{$csrf}}">
+    <input type="hidden" name="view" value="{{.View}}">
     <button type="submit" title="Stop, remove and create the container again (pull policy {{$pull}})">Recreate</button>
   </form>
   {{with and $caps.Pull .Updates}}
   {{template "actions_sub_open" (dict "Menu" $menu "Label" "Update" "Class" "primary" "Title" "A newer image is available")}}
-    <form class="tag-form" method="post" action="/containers/{{$c.ID}}/update" hx-post="/containers/{{$c.ID}}/update" hx-swap="none" hx-disabled-elt="find button"
+    <form class="tag-form" method="post" action="/containers/{{$c.ID}}/update" hx-post="/containers/{{$c.ID}}/update" {{if eq $.View "list"}}hx-target="#containers" hx-swap="outerHTML"{{else}}hx-swap="none"{{end}} hx-disabled-elt="find button"
           hx-confirm="Update container {{$c.Name}} to the selected image? It is recreated with the same settings; volumes are kept.">
       <input type="hidden" name="csrf" value="{{$csrf}}">
+      <input type="hidden" name="view" value="{{$.View}}">
       <select name="image" aria-label="Image to update {{$c.Name}} to">
         {{range .}}<option value="{{.Ref}}">{{.Label}}</option>{{end}}
       </select>
@@ -402,7 +404,7 @@
 {{end}}
 
 {{/* image_update expects dict: Ref (image to pull), Label, Title, CSRF.
-     The pull shows in the activity side bar. */}}
+     The pull runs in the background; a toast tells when it is done. */}}
 {{define "image_update"}}
 <form method="post" action="/images/pull" hx-post="/images/pull" hx-swap="none" hx-disabled-elt="find button">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -411,36 +413,37 @@
 </form>
 {{end}}
 
-{{/* activity_drawer: the activity side bar on the right of the Compose,
-     Containers, Images, Volumes and Networks pages (activityView), shared
-     by all of them and opened from a handle on the right edge (drawer.js).
-     The layout renders it. */}}
-{{define "activity_drawer"}}
-<aside id="activity" class="drawer" aria-labelledby="activity-title"{{if not .Open}} hidden{{end}}>
-  <div class="drawer-head">
-    <h2 id="activity-title">Activity</h2>
-    <form method="post" action="/activity/clear" hx-post="/activity/clear" hx-target="#activity-jobs" hx-swap="outerHTML">
-      <input type="hidden" name="csrf" value="{{.CSRF}}">
-      {{with .Return}}<input type="hidden" name="return" value="{{.}}">{{end}}
-      <button type="submit" title="Clear the list">Clear</button>
-    </form>
-    <button type="button" class="drawer-close" data-output-close aria-label="Close activity" title="Close">×</button>
-  </div>
-  {{template "activity_body" .}}
-</aside>
-<button type="button" class="output-handle" data-output-toggle aria-controls="activity" aria-expanded="{{if .Open}}true{{else}}false{{end}}" title="Activity">
-  <span class="chev" aria-hidden="true">‹</span><span class="sr-only">Activity</span>{{template "activity_state" .}}
-</button>
+{{/* ---------- activity (Events → Activity) and toasts ---------- */}}
+{{/* events_tabs: the tabs of the Events section (page), shown when it has
+     both the host errors of the journal and the activity. */}}
+{{define "events_tabs"}}
+{{if and .HasEvents .HasActivity}}
+<nav class="tabs" aria-label="Events">
+  <a href="/events"{{if eq .Active "events"}} aria-current="page"{{end}}>Host errors</a>
+  <a href="/events/activity"{{if eq .Active "activity"}} aria-current="page"{{end}}>Activity</a>
+</nav>
+{{end}}
 {{end}}
 
-{{/* activity_body polls every second while an entry runs, else now and
-     then for the actions of other users, and reloads when an action
-     records one. As a partial it also updates the toggle's badge. */}}
-{{define "activity_body"}}
-<div id="activity-jobs" class="drawer-body activity-list" hx-get="/partials/activity{{if .AnyRunning}}?running=1{{end}}" hx-swap="outerHTML"
-     hx-trigger="{{if .AnyRunning}}every 1s{{else}}every 15s{{end}}, activity-changed from:body, activity-recorded from:body">
+{{/* activity_list (activityView) polls every second while an entry runs,
+     else now and then for the actions of other users, and reloads when an
+     action records one. app.js keeps the entries the user opened or
+     closed that way and follows a running log. */}}
+{{define "activity_list"}}
+<section id="activity" class="panel" hx-get="/partials/activity" hx-swap="outerHTML"
+         hx-trigger="{{if .AnyRunning}}every 1s{{else}}every 15s{{end}}, activity-recorded from:body">
+  <div class="panel-head">
+    <h2>Activity <span class="muted small">recent actions of all users</span></h2>
+    <div class="actions">
+      <form method="post" action="/activity/clear" hx-post="/activity/clear" hx-target="#activity" hx-swap="outerHTML">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button type="submit" title="Hide these entries in this session until something new happens">Clear</button>
+      </form>
+    </div>
+  </div>
+  <div class="activity-list">
   {{range $i, $j := .Entries}}
-  <details class="job {{.Status}}"{{if or (not .Done) (eq $i 0)}} open{{end}}>
+  <details class="job {{.Status}}" data-job="{{.ID}}"{{if or (not .Done) (eq $i 0)}} open{{end}}>
     <summary>
       {{template "job_badge" .Status}}
       <span class="job-kind">{{.Label}}</span>
@@ -452,12 +455,37 @@
 {{end}}</pre>{{else if not .Done}}<p class="muted small">Waiting for output…</p>{{end}}
   </details>
   {{else}}<p class="empty">No recent activity.</p>{{end}}
-</div>
-{{if .Partial}}{{template "activity_state" .}}{{end}}
+  </div>
+</section>
 {{end}}
 
-{{/* activity_state: the status dot of the newest entry in the edge handle. */}}
-{{define "activity_state"}}<span id="activity-state"{{if .Partial}} hx-swap-oob="true"{{end}}>{{with .Newest}}<span class="status-dot {{.Status}}" title="{{.Status}}"></span><span class="sr-only">{{.Status}}</span>{{end}}</span>{{end}}
+{{/* activity_running expects dict: Running, OOB. The dot after Events in
+     the navigation while an activity entry runs; each toast poll updates it. */}}
+{{define "activity_running"}}<span id="activity-running" class="nav-count"{{if .OOB}} hx-swap-oob="true"{{end}}>{{if .Running}}<span class="status-dot running nav-dot" title="An action is running"></span><span class="sr-only">(an action is running)</span>{{end}}</span>{{end}}
+
+{{/* toast_stack: the toasts in the bottom right of every page (layout) and
+     their poll, which appends the toasts of the user's activity entries
+     that finished (toastsView); app.js dismisses them after 10 seconds. */}}
+{{define "toast_stack"}}
+<div id="toasts" class="toasts" role="status" aria-live="polite" aria-label="Notifications"></div>
+<div hidden hx-get="/partials/toasts" hx-trigger="load, every 3s, activity-recorded from:body" hx-target="#toasts" hx-swap="beforeend"></div>
+{{end}}
+
+{{define "toasts"}}{{range .Toasts}}{{template "toast" .}}{{end}}{{template "activity_running" (dict "Running" .Running "OOB" true)}}{{end}}
+
+{{/* toast expects activityEntry. */}}
+{{define "toast"}}
+<div class="toast {{.Status}}" data-toast>
+  <div class="toast-head">
+    {{template "job_badge" .Status}}
+    <span class="job-kind">{{.Label}}</span>
+    <button type="button" class="toast-close" data-toast-close aria-label="Dismiss notification" title="Dismiss">×</button>
+  </div>
+  <div class="mono toast-target">{{.Target}}</div>
+  {{with .Summary}}<p class="toast-msg">{{.}}</p>{{end}}
+  <a class="small" href="/events/activity">Show activity</a>
+</div>
+{{end}}
 
 {{/* ---------- container recreate (edit / recreate / image update) ---------- */}}
 {{/* recreate_job expects recreateJobView. */}}

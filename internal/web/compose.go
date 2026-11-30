@@ -125,7 +125,7 @@ func (s *Server) handleComposePartial(w http.ResponseWriter, r *http.Request) {
 	s.renderPartial(w, "compose_table", s.loadComposeList(r, nil))
 }
 
-// ---- compose jobs (listed in the activity side bar) ----
+// ---- compose jobs (listed under Events → Activity) ----
 
 // Compose jobs have the target "<project> <action>".
 func jobProject(j jobs.Job) string {
@@ -388,7 +388,6 @@ func (s *Server) deployCompose(w http.ResponseWriter, r *http.Request, c runtime
 		verb = "Applying changes to"
 	}
 	sessionFrom(r).SetFlash(fmt.Sprintf("%s project %s…", verb, f.Project))
-	s.openActivity(w, r, true)
 	redirect(w, r, "/compose/"+f.Project)
 }
 
@@ -583,15 +582,15 @@ func (s *Server) handleComposeAction(w http.ResponseWriter, r *http.Request) {
 	redirecting := !isHTMX(r) || r.PostFormValue("view") == "detail"
 	switch {
 	case action == "delete":
-		// Done right away: listed, but the side bar stays closed.
+		// Done right away: recorded as finished.
 		target := p.Name + " delete compose file"
 		if err != nil {
-			s.recordActivity(w, r, composeJobKind, target, "", f.Msg, nil, redirecting, false)
+			s.recordActivity(w, r, composeJobKind, target, "", f.Msg, nil, redirecting)
 		} else {
-			s.recordActivity(w, r, composeJobKind, target, f.Msg, "", nil, redirecting, false)
+			s.recordActivity(w, r, composeJobKind, target, f.Msg, "", nil, redirecting)
 		}
-	case err == nil:
-		s.openActivity(w, r, redirecting) // follow the job
+	case err == nil && !redirecting:
+		activityChanged(w, r) // the job runs: the navigation shows it
 	}
 
 	if redirecting {

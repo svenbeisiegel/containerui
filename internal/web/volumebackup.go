@@ -114,8 +114,8 @@ func (s *Server) startAgain(ctx context.Context, cs []runtime.Container, progres
 }
 
 // handleVolumeBackup sends the selected volumes as one backup file.
-// Errors before the download starts are shown in the activity side bar of
-// the volume list.
+// Errors before the download starts are recorded as activity, which the
+// user sees as a toast on the volume list.
 func (s *Server) handleVolumeBackup(w http.ResponseWriter, r *http.Request) {
 	va, ok := s.backupSupported(w, r)
 	if !ok {
@@ -132,7 +132,7 @@ func (s *Server) handleVolumeBackup(w http.ResponseWriter, r *http.Request) {
 	target := "backup " + strings.Join(names, ", ")
 	fail := func(err error) {
 		s.log.Warn("volume backup failed", "volumes", names, "user", user, "error", err)
-		s.recordActivity(w, r, volumeJobKind, target, "", userError(err), nil, true, true)
+		s.recordActivity(w, r, volumeJobKind, target, "", userError(err), nil, true)
 		redirect(w, r, "/volumes")
 	}
 	if len(names) == 0 {
@@ -187,7 +187,7 @@ func (s *Server) handleVolumeBackup(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Warn("volume backup failed", "volumes", names, "user", user, "bytes", hw.n, "error", err)
 		if !hw.committed {
-			s.recordActivity(w, r, volumeJobKind, target, "", userError(err), lines, true, true)
+			s.recordActivity(w, r, volumeJobKind, target, "", userError(err), lines, true)
 			redirect(w, r, "/volumes")
 			return
 		}
@@ -606,7 +606,6 @@ func (s *Server) handleVolumeRestore(w http.ResponseWriter, r *http.Request) {
 		s.log.Info("volume restore finished", "file", st.FileName, "volumes", targets, "user", user)
 		return nil
 	})
-	s.openActivity(w, r, true)
 	redirect(w, r, "/volumes")
 }
 

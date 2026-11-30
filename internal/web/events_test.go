@@ -36,11 +36,15 @@ func newEventsEnv(t *testing.T) (*env, *events.Store) {
 func TestEventsHiddenWithoutStore(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	if body := e.do("GET", "/", nil).Body.String(); strings.Contains(body, `href="/events"`) {
-		t.Error("the navigation links the Events page without events")
+	// The Events section is only the Activity tab, without tabs.
+	if body := e.do("GET", "/", nil).Body.String(); strings.Contains(body, `href="/events"`) || !strings.Contains(body, `href="/events/activity"`) {
+		t.Error("the navigation should link the Activity tab, not the host errors")
 	}
-	if w := e.do("GET", "/events", nil); w.Code != http.StatusNotFound {
+	if w := e.do("GET", "/events", nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/events/activity" {
 		t.Errorf("GET /events = %d", w.Code)
+	}
+	if w := e.do("GET", "/partials/events", nil, htmx); w.Code != http.StatusNotFound {
+		t.Errorf("GET /partials/events = %d", w.Code)
 	}
 }
 
@@ -141,5 +145,19 @@ func TestEventMultiLine(t *testing.T) {
 	}
 	if !strings.Contains(body, "\nError: boom\n    at main") {
 		t.Error("the whole message is not in the details")
+	}
+}
+
+func TestEventsTabs(t *testing.T) {
+	e, _ := newEventsEnv(t)
+	for path, current := range map[string]string{"/events": `href="/events" aria-current="page">Host errors`, "/events/activity": `href="/events/activity" aria-current="page">Activity`} {
+		body := e.do("GET", path, nil).Body.String()
+		if !strings.Contains(body, `<nav class="tabs" aria-label="Events">`) || !strings.Contains(body, current) {
+			t.Errorf("GET %s: tabs missing or wrong tab current", path)
+		}
+	}
+	// The navigation goes to the host errors, which have the unread count.
+	if body := e.do("GET", "/events/activity", nil).Body.String(); !strings.Contains(body, `<a href="/events" aria-current="page">Events`) {
+		t.Error("Events navigation item not current on the Activity tab")
 	}
 }

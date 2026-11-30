@@ -171,14 +171,14 @@ func (s *Server) handleNetworkCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("network created", "name", f.Name, "driver", f.Driver, "subnet", f.Subnet, "user", sessionFrom(r).Username)
-	s.recordActivity(w, r, networkJobKind, "create "+f.Name, fmt.Sprintf("Network %s created.", f.Name), "", nil, true, true)
+	s.recordActivity(w, r, networkJobKind, "create "+f.Name, fmt.Sprintf("Network %s created.", f.Name), "", nil, true)
 	redirect(w, r, "/networks")
 }
 
-// networkResult records a network action in the activity side bar and answers
+// networkResult records a network action in the Activity tab and answers
 // with a fresh table (htmx) or a redirect to the list.
 func (s *Server) networkResult(w http.ResponseWriter, r *http.Request, target, msg, errMsg string, out []string) {
-	s.recordActivity(w, r, networkJobKind, target, msg, errMsg, out, !isHTMX(r), true)
+	s.recordActivity(w, r, networkJobKind, target, msg, errMsg, out, !isHTMX(r))
 	if !isHTMX(r) {
 		http.Redirect(w, r, "/networks", http.StatusSeeOther)
 		return
@@ -205,7 +205,7 @@ func (s *Server) handleNetworkDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.PostFormValue("view") == "detail" {
 		// Back to the detail page on failure, to the list once it is gone.
-		s.recordActivity(w, r, networkJobKind, "delete "+name, msg, errMsg, nil, true, true)
+		s.recordActivity(w, r, networkJobKind, "delete "+name, msg, errMsg, nil, true)
 		to := "/networks"
 		if err != nil {
 			to = "/networks/" + url.PathEscape(name)
@@ -351,10 +351,10 @@ func (s *Server) handleNetworkConnect(w http.ResponseWriter, r *http.Request) {
 		sessionFrom(r).SetFlash("Choose a container to connect.")
 	} else if err := s.rt.ConnectNetwork(r.Context(), network, container, opts); err != nil {
 		s.log.Warn("network connect failed", "network", network, "container", container, "user", user, "error", err)
-		s.recordActivity(w, r, networkJobKind, target, "", userError(err), nil, true, true)
+		s.recordActivity(w, r, networkJobKind, target, "", userError(err), nil, true)
 	} else {
 		s.log.Info("network connected", "network", network, "container", container, "user", user)
-		s.recordActivity(w, r, networkJobKind, target, fmt.Sprintf("Connected %s to network %s.", container, network), "", nil, true, true)
+		s.recordActivity(w, r, networkJobKind, target, fmt.Sprintf("Connected %s to network %s.", container, network), "", nil, true)
 	}
 	redirect(w, r, "/networks/"+url.PathEscape(network))
 }
@@ -370,10 +370,10 @@ func (s *Server) handleNetworkDisconnect(w http.ResponseWriter, r *http.Request)
 	target := network + ": disconnect " + container
 	if err := s.rt.DisconnectNetwork(r.Context(), network, container); err != nil {
 		s.log.Warn("network disconnect failed", "network", network, "container", container, "user", user, "error", err)
-		s.recordActivity(w, r, networkJobKind, target, "", userError(err), nil, true, true)
+		s.recordActivity(w, r, networkJobKind, target, "", userError(err), nil, true)
 	} else {
 		s.log.Info("network disconnected", "network", network, "container", container, "user", user)
-		s.recordActivity(w, r, networkJobKind, target, fmt.Sprintf("Disconnected %s from network %s.", container, network), "", nil, true, true)
+		s.recordActivity(w, r, networkJobKind, target, fmt.Sprintf("Disconnected %s from network %s.", container, network), "", nil, true)
 	}
 	redirect(w, r, "/networks/"+url.PathEscape(network))
 }

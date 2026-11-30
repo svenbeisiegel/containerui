@@ -140,7 +140,7 @@ func TestComposeCreate(t *testing.T) {
 	if !slices.Contains(e.rt.Calls, "compose validate blog") || !slices.Contains(e.rt.Calls, "compose up blog") {
 		t.Errorf("calls = %v", e.rt.Calls)
 	}
-	body := e.do("GET", "/compose/blog", nil).Body.String()
+	body := e.do("GET", "/compose/blog", nil).Body.String() + e.activity()
 	for _, want := range []string{"Deploying project blog", "blog-web-1", "blog-db-1", "blog_dbdata", "succeeded", "Container blog-web-1  Started", "stored in ContainerUI"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("detail after create: missing %q", want)
@@ -165,7 +165,7 @@ func TestComposeUpdate(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(e.composeDir, "shop", "compose.yaml")); string(b) != updated {
 		t.Errorf("stored = %q", b)
 	}
-	body := e.do("GET", "/compose/shop", nil).Body.String()
+	body := e.do("GET", "/compose/shop", nil).Body.String() + e.activity()
 	if !strings.Contains(body, "nginx:1.28") || !strings.Contains(body, "Container shop-web-1  Recreate") || !strings.Contains(body, "Container shop-db-1  Running") {
 		t.Errorf("detail after update:\n%s", body)
 	}
@@ -183,7 +183,7 @@ func TestComposeActions(t *testing.T) {
 	e := newEnv(t)
 	e.login()
 	w := e.post("/compose/shop/stop", url.Values{"view": {"list"}}, htmx)
-	if w.Code != http.StatusOK || w.Header().Get("HX-Trigger") != "activity-changed" || !strings.Contains(w.Body.String(), "Stopping project shop") {
+	if w.Code != http.StatusOK || w.Header().Get("HX-Trigger") != "activity-recorded" || !strings.Contains(w.Body.String(), "Stopping project shop") {
 		t.Errorf("stop = %d %v\n%s", w.Code, w.Header(), w.Body.String())
 	}
 	e.jobs.Wait()

@@ -163,3 +163,30 @@ func TestPersistBadFile(t *testing.T) {
 		t.Errorf("err = %v, jobs = %+v", err, n.List("image"))
 	}
 }
+
+func TestFinishedSince(t *testing.T) {
+	m := NewManager(context.Background())
+	release := make(chan struct{})
+	slow := m.Start("pull", "slow", "admin", func(context.Context, func(string)) error { <-release; return nil })
+	if slow.DoneSeq() != 0 || m.LastDone() != 0 {
+		t.Fatalf("running job done = %d, last = %d", slow.DoneSeq(), m.LastDone())
+	}
+	quick := m.Record("image", "tag alpine", "admin", nil, nil)
+	m.Record("image", "tag other", "bob", nil, nil)
+	m.Record("volume", "create data", "admin", nil, nil)
+	mark := m.LastDone()
+	close(release)
+	m.Wait()
+
+	got := m.FinishedSince(0, "admin", "pull", "image")
+	if len(got) != 2 || got[0].ID != quick.ID || got[1].ID != slow.ID {
+		t.Fatalf("finished since 0 = %+v", got)
+	}
+	// The slow job started first but finished last.
+	if got := m.FinishedSince(mark, "admin", "pull", "image"); len(got) != 1 || got[0].ID != slow.ID {
+		t.Errorf("finished since mark = %+v", got)
+	}
+	if got := m.FinishedSince(m.LastDone(), "admin", "pull", "image"); len(got) != 0 {
+		t.Errorf("finished since last = %+v", got)
+	}
+}

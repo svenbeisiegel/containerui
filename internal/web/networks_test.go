@@ -27,9 +27,9 @@ func TestNetworkPagesRender(t *testing.T) {
 	e := newEnv(t)
 	e.login()
 	pages := map[string][]string{
-		"/networks":                {`href="/networks/new"`, "Prune networks", `href="/networks/backend"`, "built-in", `href="/containers/shop-web-1"`, `id="activity"`, activityTitle},
-		"/networks/new":            {"Create Network", `action="/networks"`, "macvlan", "--ipv6", activityTitle},
-		"/partials/activity":       {`id="activity-jobs"`, "No recent activity."},
+		"/networks":                {`href="/networks/new"`, "Prune networks", `href="/networks/backend"`, "built-in", `href="/containers/shop-web-1"`},
+		"/networks/new":            {"Create Network", `action="/networks"`, "macvlan", "--ipv6"},
+		"/partials/activity":       {`id="activity"`, "No recent activity."},
 		"/partials/networks":       {`id="networks"`, "backend"},
 		"/networks/backend":        {"172.30.0.0/16", "172.30.0.1", "team", "platform", "Connect a Container", "No containers are connected.", "Inspect", `action="/networks/delete"`},
 		"/networks/bridge":         {"built-in", "web", "Disconnect", "Inspect"},
@@ -71,11 +71,8 @@ func TestNetworkCreate(t *testing.T) {
 		t.Fatalf("create = %d %s", w.Code, w.Header().Get("Location"))
 	}
 	body := e.do("GET", "/networks", nil).Body.String()
-	if !strings.Contains(body, "Network front created.") || !strings.Contains(body, `href="/networks/front"`) || !drawerOpen(body) {
+	if !strings.Contains(body, `href="/networks/front"`) || !strings.Contains(e.activity(), "Network front created.") {
 		t.Errorf("list after create:\n%s", body)
-	}
-	if drawerOpen(e.do("GET", "/networks", nil).Body.String()) {
-		t.Error("drawer still opens on the next visit")
 	}
 	if body := e.do("GET", "/networks/front", nil).Body.String(); !strings.Contains(body, "10.9.0.0/16") || !strings.Contains(body, "mtu") {
 		t.Errorf("detail after create:\n%s", body)
@@ -112,7 +109,7 @@ func TestNetworkDeleteAndPrune(t *testing.T) {
 	e.login()
 	// In use: the conflict hint, and the network stays.
 	w := e.post("/networks/delete", url.Values{"name": {"shop_default"}}, htmx)
-	if w.Header().Get("HX-Trigger") != "activity-changed" || !strings.Contains(e.activity(), "disconnect them first") {
+	if w.Header().Get("HX-Trigger") != "activity-recorded" || !strings.Contains(e.activity(), "disconnect them first") {
 		t.Errorf("delete in use: %v %s", w.Header(), e.activity())
 	}
 	w = e.post("/networks/delete", url.Values{"name": {"backend"}, "view": {"detail"}}, htmx)
@@ -145,7 +142,7 @@ func TestNetworkConnectDisconnect(t *testing.T) {
 	if w.Header().Get("HX-Redirect") != "/networks/backend" {
 		t.Fatalf("connect = %d %v", w.Code, w.Header())
 	}
-	body := e.do("GET", "/networks/backend", nil).Body.String()
+	body := e.do("GET", "/networks/backend", nil).Body.String() + e.activity()
 	for _, want := range []string{"Connected web to network backend.", "172.30.0.10", "www, frontend", "Disconnect"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("after connect: missing %q", want)
@@ -153,11 +150,11 @@ func TestNetworkConnectDisconnect(t *testing.T) {
 	}
 	// Bad input is reported, not passed on.
 	e.post("/networks/backend/connect", url.Values{"container": {"job"}, "ip": {"nope"}}, htmx)
-	if body := e.do("GET", "/networks/backend", nil).Body.String(); !strings.Contains(body, "is not an IPv4 address") {
+	if !strings.Contains(e.activity(), "is not an IPv4 address") {
 		t.Error("invalid IP not reported")
 	}
 	e.post("/networks/backend/disconnect", url.Values{"container": {"web"}}, htmx)
-	if body := e.do("GET", "/networks/backend", nil).Body.String(); !strings.Contains(body, "Disconnected web from network backend.") || !strings.Contains(body, "No containers are connected.") {
+	if body := e.do("GET", "/networks/backend", nil).Body.String(); !strings.Contains(e.activity(), "Disconnected web from network backend.") || !strings.Contains(body, "No containers are connected.") {
 		t.Errorf("after disconnect:\n%s", body)
 	}
 	want := []string{"connect backend web", "disconnect backend web"}
