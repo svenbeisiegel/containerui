@@ -10,7 +10,7 @@
 {{with $v.Container}}{{$c := .}}
 <div class="cards stat-cards">
   <div class="card"><span class="label">State</span><span class="num">{{template "state" .State}}</span><span class="sub">{{.Status}}</span></div>
-  <div class="card"><span class="label">Image</span><span class="num mono-num"><a href="/images/{{.Image}}">{{.Image}}</a></span>{{with $v.Updates}}<span class="sub"><span class="badge warn update-tag" title="A newer image is available: {{range $i, $u := .}}{{if $i}}, {{end}}{{$u.Ref}}{{end}}. Use Update in the actions.">update available</span></span>{{end}}</div>
+  <div class="card"><span class="label">Image</span><span class="num mono-num"><a href="/images/{{.Image}}">{{.Image}}</a></span>{{with $v.Updates}}<span class="sub">{{template "update_badge" (dict "C" $c "Caps" $v.Caps "U" . "Text" "update available")}}</span>{{end}}</div>
   <div class="card"><span class="label">Created</span><span class="num">{{ago .Created}}</span></div>
   {{if $v.HasInfo}}
   <div class="card"><span class="label">Restart policy</span><span class="num">{{with $i.Restart}}{{.}}{{else}}none{{end}}</span><span class="sub">restarted {{$i.RestartCount}} time{{if ne $i.RestartCount 1}}s{{end}}</span></div>

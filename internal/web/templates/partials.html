@@ -306,19 +306,7 @@
     <input type="hidden" name="view" value="{{.View}}">
     <button type="submit" title="Stop, remove and create the container again (pull policy {{$pull}})">Recreate</button>
   </form>
-  {{with and $caps.Pull .Updates}}
-  {{template "actions_sub_open" (dict "Menu" $menu "Label" "Update" "Class" "primary" "Title" "A newer image is available")}}
-    <form class="tag-form" method="post" action="/containers/{{$c.ID}}/update" hx-post="/containers/{{$c.ID}}/update" {{if eq $.View "list"}}hx-target="#containers" hx-swap="outerHTML"{{else}}hx-swap="none"{{end}} hx-disabled-elt="find button"
-          hx-confirm="Update container {{$c.Name}} to the selected image? It is recreated with the same settings; volumes are kept.">
-      <input type="hidden" name="csrf" value="{{$csrf}}">
-      <input type="hidden" name="view" value="{{$.View}}">
-      <select name="image" aria-label="Image to update {{$c.Name}} to">
-        {{range .}}<option value="{{.Ref}}">{{.Label}}</option>{{end}}
-      </select>
-      <button type="submit" class="primary" title="Pull the image if needed and recreate the container with it">Update</button>
-    </form>
-  {{template "actions_sub_close" $menu}}
-  {{end}}
+  {{if and $caps.Pull .Updates}}{{template "container_update" .}}{{end}}
   {{end}}
   {{if or (and $running $caps.Terminal) $caps.Attach $caps.Logs}}
   {{template "actions_sep" $menu}}
@@ -333,6 +321,50 @@
   {{template "container_action" (dict "P" . "Act" "delete" "Label" "Delete" "Class" "danger" "Confirm" (printf "Delete container %s?%s" $c.Name (or (and $running " It is running and will be killed first.") "")) "Force" true)}}
 {{template "actions_close" $menu}}
 {{end}}
+
+{{/* container_update: the Update action of container_actions (same dict).
+     It opens a dialog (ui.js action sheet, data-sheet) from the row menu as
+     from the detail page's head, never a form inside the drop-down: the
+     current image, the newer images to pick from, Cancel and Update. The
+     "update" badges open it too (data-sheet-open = data-sheet-key). */}}
+{{define "container_update"}}{{$c := .C}}
+<details class="{{if .Menu}}row-menu-sub{{else}}menu{{end}}" data-sheet data-sheet-key="update-{{$c.ID}}" data-sheet-title="Update {{$c.Name}}">
+  <summary class="button primary" title="A newer image is available">Update{{if .Menu}}…{{end}}</summary>
+  <div class="menu-panel">
+    <form class="update-form" method="post" action="/containers/{{$c.ID}}/update" hx-post="/containers/{{$c.ID}}/update" {{if eq .View "list"}}hx-target="#containers" hx-swap="outerHTML"{{else}}hx-swap="none"{{end}} hx-disabled-elt="find button"
+          hx-confirm="Update container {{$c.Name}} to a newer image? It is recreated with the same settings; volumes are kept.">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <input type="hidden" name="view" value="{{.View}}">
+      <div class="update-current"><span class="muted">Current image</span><span class="mono">{{$c.Image}}</span></div>
+      <fieldset class="update-choice">
+        <legend>Update to</legend>
+        {{range $i, $u := .Updates}}
+        <label class="update-option">
+          <input type="radio" name="image" value="{{$u.Ref}}" required{{if eq $i 0}} checked{{end}}>
+          <span class="update-option-text">
+            <span class="update-option-label">{{$u.Label}}</span>
+            <span class="muted small"><span class="mono">{{$u.Ref}}</span>{{if $u.Pull}} · pulled first{{end}}</span>
+          </span>
+        </label>
+        {{end}}
+      </fieldset>
+      <div><button type="submit" class="primary" title="Pull the image if needed and recreate the container with it">Update</button></div>
+    </form>
+  </div>
+</details>
+{{end}}
+
+{{/* update_badge: the "update" badge of a container with newer images; a
+     button that opens its Update dialog where the container has one (not
+     for compose containers, which change through their project). Expects
+     dict: C (container), Caps, U (its update candidates), Class, Text. */}}
+{{define "update_badge"}}{{$c := .C}}
+{{- $refs := ""}}{{range $i, $u := .U}}{{if $i}}{{$refs = printf "%s, " $refs}}{{end}}{{$refs = printf "%s%s" $refs $u.Ref}}{{end}}
+{{- if and .Caps.Pull .Caps.Inspect (not (index $c.Labels "com.docker.compose.project")) -}}
+<button type="button" class="badge warn update-tag{{with .Class}} {{.}}{{end}}" data-sheet-open="update-{{$c.ID}}" title="A newer image is available: {{$refs}}. Click to update.">{{.Text}}</button>
+{{- else -}}
+<span class="badge warn update-tag{{with .Class}} {{.}}{{end}}" title="A newer image is available: {{$refs}}.{{if index $c.Labels "com.docker.compose.project"}} Update it through its compose project.{{end}}">{{.Text}}</span>
+{{- end}}{{end}}
 
 {{define "container_action"}}
 <form method="post" action="/containers/{{.P.C.ID}}/{{.Act}}" hx-post="/containers/{{.P.C.ID}}/{{.Act}}"
@@ -354,9 +386,9 @@
     <thead><tr><th>Name</th><th class="wide-only">Image</th><th>State</th><th class="wide-only">Ports</th><th class="wide-only">Created</th><th class="wide-only">Up</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
     <tbody>
     {{$caps := .Caps}}{{$csrf := .CSRF}}{{$upd := .Updates}}
-    {{range .Containers}}
+    {{range .Containers}}{{$c := .}}
       <tr>
-        <td><a href="/containers/{{.ID}}">{{.Name}}</a> <span class="badge {{runClass .State}}">{{.State}}</span>{{with index $upd .ID}} <span class="badge warn update-tag wide-only" title="A newer image is available: {{range $i, $u := .}}{{if $i}}, {{end}}{{$u.Ref}}{{end}}. Use Update in the actions menu.">update</span>{{end}}
+        <td><a href="/containers/{{.ID}}">{{.Name}}</a> <span class="badge {{runClass .State}}">{{.State}}</span>{{with index $upd .ID}} {{template "update_badge" (dict "C" $c "Caps" $caps "U" . "Class" "wide-only" "Text" "update")}}{{end}}
           {{with index .Labels "com.docker.compose.project"}}{{if $caps.Compose}}<a class="tag wide-only" href="/compose/{{.}}" title="Compose project">{{.}}</a>{{else}}<span class="tag wide-only" title="Compose project">{{.}}</span>{{end}}{{end}}</td>
         <td class="mono wide-only">{{.Image}}</td>
         <td>{{$h := health .Status}}<span class="badge {{healthClass $h}}">{{$h}}</span></td>

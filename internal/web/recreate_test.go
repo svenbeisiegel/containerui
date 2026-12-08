@@ -162,7 +162,10 @@ func TestImageUpdates(t *testing.T) {
 	if n := strings.Count(list, `class="badge warn update-tag wide-only"`); n < 2 {
 		t.Errorf("%d containers have an update tag; want web and job", n)
 	}
-	for _, want := range []string{`action="/containers/c0ffee000001/update"`, ">Update…<", `<option value="nginx:1.28">1.28 (minor)</option>`} {
+	// Update… opens a dialog with the newer images to choose from; the
+	// badge opens it too.
+	for _, want := range []string{`action="/containers/c0ffee000001/update"`, ">Update…<", `data-sheet-key="update-c0ffee000001"`, `data-sheet-open="update-c0ffee000001"`,
+		`<input type="radio" name="image" value="nginx:1.28" required checked>`, `<span class="update-option-label">1.28 (minor)</span>`} {
 		if !strings.Contains(list, want) {
 			t.Errorf("container menu misses %q", want)
 		}
@@ -243,7 +246,7 @@ func TestImageUpdates(t *testing.T) {
 	stub.set("alpine:latest", registry.Status{})
 	e.post("/images/pull", url.Values{"ref": {"alpine:latest"}}, htmx)
 	e.jobs.Wait()
-	if list := e.do("GET", "/partials/containers", nil, htmx).Body.String(); !strings.Contains(list, `<option value="alpine:latest">latest (newer image already pulled)</option>`) {
+	if list := e.do("GET", "/partials/containers", nil, htmx).Body.String(); !strings.Contains(list, `value="alpine:latest"`) || !strings.Contains(list, `<span class="update-option-label">latest (newer image already pulled)</span>`) {
 		t.Errorf("job container: no update to the pulled image:\n%s", list)
 	}
 

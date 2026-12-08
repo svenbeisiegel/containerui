@@ -1127,15 +1127,42 @@ input[type=file]:hover::file-selector-button { border-color: var(--accent); back
 .service-option .service-name { font-weight: 600; }
 .service-option .mono { overflow-wrap: anywhere; }
 .flash.notice > ul.lost:first-of-type { margin-top: .4rem; }
-.update-panel p { margin: .35rem 0; }
 .update-tag { font-size: .68rem; padding: .02rem .45rem; vertical-align: middle; text-decoration: none; }
 h1 .update-tag { font-size: .8rem; }
 a.update-tag:hover { text-decoration: none; filter: brightness(.95); }
+/* An "update" badge that opens the container's Update dialog. */
+button.update-tag {
+  display: inline-flex; min-height: 0; padding: .02rem .45rem; border: 0; box-shadow: none;
+  font-size: .68rem; font-weight: 650; line-height: 1.45; border-radius: 999px;
+  background: var(--warn-bg); color: var(--warn); cursor: pointer;
+}
+.sub > button.update-tag { font-size: .75rem; padding: .1rem .6rem; }
+button.update-tag:hover { background: var(--warn-bg); color: var(--warn); border: 0; filter: brightness(.95); }
+button.update-tag:active { transform: none; }
 .panel-head .actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; justify-content: flex-end; }
 .panel-head .actions form { margin: 0; }
-.update-panel form { margin: .5rem 0; }
-.update-form select { flex: 0 1 16rem; }
-@media (max-width: 720px) { .update-form { flex-wrap: wrap; } }
+
+/* A container's Update dialog (partials.html "container_update"): the
+   current image, then the newer ones as a list of choices. */
+details[data-sheet]:not(.menu) > .menu-panel { display: none; }
+.update-form { display: flex; flex-direction: column; gap: 1rem; }
+.update-current { display: flex; flex-direction: column; gap: .15rem; }
+.update-current .muted { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.update-current .mono { overflow-wrap: anywhere; }
+.update-choice { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: .45rem; }
+.update-choice legend { padding: 0; margin-bottom: .45rem; font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.update-option {
+  display: flex; align-items: center; gap: .75rem; padding: .65rem .85rem; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.update-option:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.update-option:has(input:checked) { border-color: var(--accent); background: var(--soft); }
+.update-option input[type="radio"] { width: auto; min-height: 0; flex: none; margin: 0; padding: 0; accent-color: var(--highlight); }
+.update-option-text { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.update-option-label { font-weight: 600; }
+.update-option .mono { overflow-wrap: anywhere; }
+#cui-sheet .update-form .sheet-actions { margin-top: 0; }
 
 /* Volume backup selection (partials.html "volumes_table") and the restore
    page (volume_restore.html). */

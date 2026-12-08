@@ -153,7 +153,12 @@
   // panel moves into the dialog while it is open and back into its menu
   // after, so its forms, ids and htmx bindings stay as they are. The menu's
   // hx-confirm question is shown at the top; sending the form answers it.
-  var sheet = null, sheetHome = null;
+  // An entry of a row menu opens one too when it is marked data-sheet (a
+  // container's Update…): the row menu closes and the dialog takes over.
+  // data-sheet-title names the dialog (else the button's text);
+  // a [data-sheet-open=key] button opens the details[data-sheet-key=key].
+  var sheet = null, sheetHome = null, sheetOpener = null;
+  var SHEET = "details.menu:not(.user-menu), details[data-sheet]";
   function sheetEl() { return sheet || (sheet = document.getElementById("cui-sheet")); }
 
   function openSheet(details) {
@@ -168,7 +173,7 @@
     body.appendChild(panel);
 
     var danger = summary.classList.contains("danger");
-    $("[data-sheet-title]", d).textContent = summary.textContent.replace(/[…▾]/g, "").trim();
+    $("[data-sheet-title]", d).textContent = details.getAttribute("data-sheet-title") || summary.textContent.replace(/[…▾]/g, "").trim();
     d.classList.toggle("danger", danger);
     var form = panel.matches("form") ? panel : $("form", panel);
     var question = form && form.getAttribute("hx-confirm");
@@ -191,8 +196,15 @@
       added = { row: last.parentElement, cancel: cancel };
     }
 
+    // The focus goes back to what opened the dialog: a badge, the row
+    // menu's ⋮ (the entry itself is hidden once the menu closes) or the
+    // menu's button.
+    var rowMenu = details.closest("details.row-menu");
+    var back = sheetOpener || (rowMenu && $(":scope > summary", rowMenu)) || summary;
+    sheetOpener = null;
+    if (rowMenu) rowMenu.open = false;
     details.classList.add("in-sheet");
-    sheetHome = { details: details, panel: panel, marker: marker, added: added, summary: summary };
+    sheetHome = { details: details, panel: panel, marker: marker, added: added, back: back };
     // A phone's "Actions" drop-down that held the menu closes.
     var head = details.closest("[data-head-actions]");
     if (head) {
@@ -220,16 +232,37 @@
     h.details.classList.remove("in-sheet");
     if (h.details.open) h.details.open = false;
     if (sheet.open) sheet.close();
-    if (refocus !== false) restoreFocus(h.summary);
+    if (refocus !== false) restoreFocus(h.back);
   }
 
   // toggle does not bubble; listen while capturing.
   on("toggle", function (e) {
     var el = e.target;
-    if (!el.matches || !el.matches("details.menu:not(.user-menu)")) return;
+    if (!el.matches || !el.matches(SHEET)) return;
     if (el.open && !el.classList.contains("in-sheet") && $(":scope > .menu-panel", el)) openSheet(el);
     else if (!el.open && sheetHome && sheetHome.details === el) closeSheet(false);
   }, true);
+  on("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-sheet-open]");
+    if (!b) return;
+    var key = b.getAttribute("data-sheet-open");
+    var details = $('details[data-sheet-key="' + CSS.escape(key) + '"]');
+    if (!details) return;
+    // Opened here rather than through its toggle event, which comes later:
+    // the menus' outside-click handling (app.js) would close it first.
+    sheetOpener = b;
+    openSheet(details);
+    sheetOpener = null;
+    if (sheetHome && sheetHome.details === details) details.open = true;
+  });
+  // A polled refresh must not replace what the open dialog's panel belongs
+  // to (the containers table): it would drop the panel when the dialog
+  // closes and htmx would not send a form that is no longer on the page.
+  // The next poll after the dialog closes brings the list up to date.
+  on("htmx:beforeSwap", function (e) {
+    var t = e.detail.target;
+    if (sheetHome && t && t.contains && t.contains(sheetHome.marker)) e.detail.shouldSwap = false;
+  });
   on("click", function (e) {
     var d = sheetEl();
     if (!d || !sheetHome) return;
