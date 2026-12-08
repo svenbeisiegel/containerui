@@ -1,7 +1,7 @@
 {{define "content"}}
 {{$v := .Data}}
 <div class="page-head">
-  <div class="title-row">{{template "back_button" "/volumes"}}<h1>Restore volumes</h1></div>
+  <div class="title-row">{{template "back_button" "/volumes/new"}}<h1>Create Volume</h1></div>
 </div>
 {{if $v.Err}}<div class="flash error" role="alert">{{$v.Err}}</div>{{end}}
 {{with $v.Upload}}
@@ -30,7 +30,7 @@
           </td>
           <td class="num small">{{.Stats.EntriesText}}<br>{{size .Stats.Bytes}}</td>
           <td>
-            <input name="name_{{.Index}}" value="{{.Target}}" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" autocomplete="off" spellcheck="false" aria-label="Restore {{.Source.Name}} into">
+            <input name="name_{{.Index}}" value="{{.Target}}" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" data-error="Use letters, digits, _ . and -, starting with a letter or digit." autocomplete="off" spellcheck="false" aria-label="Restore {{.Source.Name}} into">
             <div class="small">
               {{if .Exists}}<span class="badge warn">exists</span>{{with .UsedBy}} <span class="muted">used by {{join . ", "}}</span>{{end}}
               {{else}}<span class="badge info">new</span>{{if and .Source.Driver (not .Driver)}} <span class="muted">created with the default driver: {{.Source.Driver}} is not available</span>{{end}}{{end}}
@@ -65,13 +65,15 @@
 </section>
 {{else}}
 <section class="panel">
+  <h2>From backup</h2>
+  <p class="muted import-lead">Restore one or more volumes from a backup file made with <em>Backup</em> on the volume list.</p>
   <form method="post" action="/volumes/restore/upload" enctype="multipart/form-data" class="stack" data-volume-upload>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <div class="flash error" role="alert" data-upload-error hidden></div>
     <label class="field">
       <span class="field-label">Backup file <span class="req">*</span></span>
       <input type="file" name="file" accept=".zst,.tar,application/zstd,application/x-tar" required>
-      <small class="hint">A <code>.tar.zst</code> or <code>.tar</code> file from <em>Backup</em> on the volume list. After the upload you choose which volumes to restore and under which names. The file is checked completely before anything is changed.</small>
+      <small class="hint">A <code>.tar.zst</code> or <code>.tar</code> file. After the upload you choose which volumes to restore and under which names. The file is checked completely before anything is changed.</small>
     </label>
     <div class="upload-progress" data-upload-progress hidden>
       <progress max="1"></progress>

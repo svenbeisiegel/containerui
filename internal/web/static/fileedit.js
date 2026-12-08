@@ -5,6 +5,8 @@
 // What is not valid text, or larger than the server sends, is shown read
 // only. Saving sends the mtime the file was read with; the server refuses
 // it when the file changed since, and the editor asks before overwriting.
+// Questions use the in-app dialog (ui.js CUI.confirm). Leaving the page by
+// a link with unsaved changes asks first; closing the tab does not.
 (function () {
   var box = document.querySelector("[data-file-editor]");
   if (!box) return;
@@ -12,7 +14,6 @@
   var dirtyDot = document.querySelector("[data-edit-dirty]");
   var noticeBox = document.querySelector("[data-edit-notice]");
   var errorBox = document.querySelector("[data-edit-error]");
-  var closeLink = document.querySelector("[data-edit-close]");
   var field = function (name) { return document.querySelector("[data-edit-" + name + "]"); };
 
   // The modes shipped in /static/vendor/ace; anything else is plain text.
@@ -136,11 +137,15 @@
         }
         changed();
         if (r.data.changed) {
-          if (window.confirm("The file was changed by someone else since it was opened. Overwrite their changes?")) {
-            save(true);
-          } else {
-            fail("Not saved: the file was changed by someone else. Copy your changes, then reload to see theirs.");
-          }
+          window.CUI.confirm({
+            title: "Overwrite the changes of someone else?",
+            message: "The file was changed since it was opened here. Saving now replaces their changes with yours.",
+            ok: "Overwrite",
+            danger: true
+          }).then(function (yes) {
+            if (yes) save(true);
+            else fail("Not saved: the file was changed by someone else. Copy your changes, then reload to see theirs.");
+          });
           return;
         }
         fail("Not saved: " + (r.data.error || "error " + r.status));
@@ -213,15 +218,38 @@
       save(false);
     }
   });
-  window.addEventListener("beforeunload", function (e) {
-    if (dirty()) {
-      e.preventDefault();
-      e.returnValue = "";
-    }
+  // A link that leaves the page (Close, the sidebar, the crumbs) or a form
+  // that does (Sign out) asks before unsaved changes are lost.
+  function leave(go) {
+    window.CUI.confirm({
+      title: "Discard the unsaved changes?",
+      message: "Your edits to this file are not saved yet.",
+      ok: "Discard",
+      cancel: "Keep editing",
+      danger: true
+    }).then(function (yes) {
+      if (!yes) return;
+      editable = false;
+      go();
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[href]");
+    if (!a || !dirty() || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (a.target === "_blank" || a.hasAttribute("download") || a.getAttribute("href").charAt(0) === "#") return;
+    e.preventDefault();
+    leave(function () { window.location.href = a.href; });
   });
-  closeLink.addEventListener("click", function (e) {
-    if (dirty() && !window.confirm("Discard the unsaved changes?")) e.preventDefault();
-    else editable = false; // no second question from beforeunload
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!dirty() || e.defaultPrevented || form.hasAttribute("hx-post") || form._leaving) return;
+    e.preventDefault();
+    var submitter = e.submitter;
+    leave(function () {
+      form._leaving = true;
+      if (submitter) form.requestSubmit(submitter);
+      else form.requestSubmit();
+    });
   });
 
   if (!window.ace) {

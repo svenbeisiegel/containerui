@@ -130,18 +130,22 @@
   {{template "kube_state" .State}}
   <section class="cards">
     <a class="card" href="/nodes">
+      <span class="card-icon">{{template "icon" "nodes"}}</span>
       <span class="num">{{.NodesReady}}/{{len .Nodes}}</span><span class="label">nodes ready</span>
       <span class="sub">{{if eq .NodesReady (len .Nodes)}}all ready{{else}}<span class="badge bad">not all ready</span>{{end}}</span>
     </a>
     <a class="card" href="/pods">
+      <span class="card-icon">{{template "icon" "pods"}}</span>
       <span class="num">{{.PodsRunning}}/{{.Pods}}</span><span class="label">pods running and ready</span>
       <span class="sub">{{if .PodsPending}}{{.PodsPending}} pending{{end}}{{if and .PodsPending .PodsFailing}} · {{end}}{{if .PodsFailing}}<span class="badge bad">{{.PodsFailing}} failing</span>{{end}}{{if not (or .PodsPending .PodsFailing)}}finished job pods not counted{{end}}</span>
     </a>
     <a class="card" href="/workloads">
+      <span class="card-icon">{{template "icon" "workloads"}}</span>
       <span class="num">{{.WorkloadsReady}}/{{.Workloads}}</span><span class="label">workloads healthy</span>
       <span class="sub">{{.Namespaces}} {{if eq .Namespaces 1}}namespace{{else}}namespaces{{end}}{{if .Limited}} (limited){{end}}</span>
     </a>
     <a class="card" href="/cluster-events?type=warning">
+      <span class="card-icon">{{template "icon" "bell"}}</span>
       <span class="num">{{.Warnings}}</span><span class="label">warnings in the last hour</span>
       <span class="sub">cluster events</span>
     </a>

@@ -157,7 +157,7 @@ func TestEventsTabs(t *testing.T) {
 		}
 	}
 	// The navigation goes to the host errors, which have the unread count.
-	if body := e.do("GET", "/events/activity", nil).Body.String(); !strings.Contains(body, `<a href="/events" aria-current="page">Events`) {
+	if body := e.do("GET", "/events/activity", nil).Body.String(); !strings.Contains(body, `<a href="/events" aria-current="page">`) || !strings.Contains(body, `<span class="nav-label">Events</span>`) {
 		t.Error("Events navigation item not current on the Activity tab")
 	}
 }

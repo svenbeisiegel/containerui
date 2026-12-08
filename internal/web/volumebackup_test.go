@@ -254,8 +254,8 @@ func TestVolumeRestoreUploadChecks(t *testing.T) {
 
 	// Discard removes an upload.
 	id, _ := e.upload("cache.tar", file)
-	if w := e.post("/volumes/restore/"+id+"/discard", nil); w.Code != http.StatusSeeOther {
-		t.Errorf("discard = %d", w.Code)
+	if w := e.post("/volumes/restore/"+id+"/discard", nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/volumes/new/backup" {
+		t.Errorf("discard = %d %q", w.Code, w.Header().Get("Location"))
 	}
 	if m, _ := filepath.Glob(filepath.Join(e.srv.uploads.dir, id+"*")); len(m) != 0 {
 		t.Errorf("discard left %v", m)
@@ -265,11 +265,17 @@ func TestVolumeRestoreUploadChecks(t *testing.T) {
 func TestVolumeBackupUnsupported(t *testing.T) {
 	e := newEnvWith(t, func(o *Options) { o.VolumeUploadDir = "" })
 	e.login()
-	if w := e.do("GET", "/volumes/restore", nil); w.Code != http.StatusNotFound {
-		t.Errorf("restore without upload dir = %d", w.Code)
+	for _, path := range []string{"/volumes/restore", "/volumes/new/backup"} {
+		if w := e.do("GET", path, nil); w.Code != http.StatusNotFound {
+			t.Errorf("%s without upload dir = %d", path, w.Code)
+		}
 	}
-	if body := e.do("GET", "/volumes", nil).Body.String(); strings.Contains(body, `href="/volumes/restore"`) || !strings.Contains(body, `id="volume-backup-form"`) {
-		t.Error("restore button without upload dir")
+	if body := e.do("GET", "/volumes", nil).Body.String(); !strings.Contains(body, `id="volume-backup-form"`) {
+		t.Error("backup controls missing without upload dir")
+	}
+	// Without restore, Create Volume has one way: the form, back to the list.
+	if body := e.do("GET", "/volumes/new", nil).Body.String(); strings.Contains(body, "/volumes/new/backup") || !strings.Contains(body, `action="/volumes"`) || !strings.Contains(body, `href="/volumes" aria-label="Back"`) {
+		t.Error("/volumes/new without restore does not show the form")
 	}
 	e.rt.NoVolumeBackup = true
 	if w := e.post("/volumes/backup", url.Values{"volume": {"data"}}); w.Code != http.StatusNotFound {

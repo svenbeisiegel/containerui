@@ -1053,8 +1053,6 @@ type volumesPage struct {
 	Volumes volumesView
 	// PruneAnonymous: prune can be limited to anonymous volumes.
 	PruneAnonymous bool
-	// Restore: backup files can be uploaded and restored.
-	Restore bool
 }
 
 // volumeNewView is the "Create volume" page.
@@ -1062,6 +1060,9 @@ type volumeNewView struct {
 	Form    volumeForm
 	Err     string // error from the create form
 	Drivers []string
+	// Back is the page before the form: the "Create Volume" chooser when a
+	// volume can also be restored from a backup, else the volume list.
+	Back string
 }
 
 type volumeDetailView struct {
@@ -1125,17 +1126,38 @@ func (s *Server) handleVolumes(w http.ResponseWriter, r *http.Request) {
 	if !s.volumesSupported(w, r) {
 		return
 	}
-	data := volumesPage{Volumes: s.loadVolumes(r), PruneAnonymous: s.caps().PruneAnonymous,
-		Restore: s.caps().VolumeBackup && s.uploads != nil}
+	data := volumesPage{Volumes: s.loadVolumes(r), PruneAnonymous: s.caps().PruneAnonymous}
 	s.render(w, "volumes", s.newPage(r, "Volumes", "volumes", data))
 }
 
 func (s *Server) renderVolumeNew(w http.ResponseWriter, r *http.Request, f volumeForm, formErr string) {
-	v := volumeNewView{Form: f, Err: formErr, Drivers: s.caps().VolumeDrivers}
+	v := volumeNewView{Form: f, Err: formErr, Drivers: s.caps().VolumeDrivers, Back: "/volumes"}
+	if s.canRestore() {
+		v.Back = "/volumes/new"
+	}
 	s.render(w, "volume_new", s.newPage(r, "Create volume", "volumes", v))
 }
 
+// canRestore tells whether volumes can be created from a backup file.
+func (s *Server) canRestore() bool {
+	return s.caps().VolumeBackup && s.uploads != nil
+}
+
+// handleVolumeNew asks how to create the volume: from scratch or from a
+// backup file. Without restore there is one way, and the form shows at once.
 func (s *Server) handleVolumeNew(w http.ResponseWriter, r *http.Request) {
+	if !s.volumesSupported(w, r) {
+		return
+	}
+	if !s.canRestore() {
+		s.renderVolumeNew(w, r, volumeForm{}, "")
+		return
+	}
+	s.render(w, "volume_choose", s.newPage(r, "Create volume", "volumes", nil))
+}
+
+// handleVolumeScratch shows the empty create form.
+func (s *Server) handleVolumeScratch(w http.ResponseWriter, r *http.Request) {
 	if s.volumesSupported(w, r) {
 		s.renderVolumeNew(w, r, volumeForm{}, "")
 	}

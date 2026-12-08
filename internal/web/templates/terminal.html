@@ -7,6 +7,7 @@
   {{if .Favicon}}<link rel="icon" href="{{.Favicon}}" type="{{.FaviconType}}">{{else}}<link rel="icon" href="data:,">{{end}}
   <script src="/static/theme.js"></script>
   <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/ui.js" defer></script>
   {{if .WSURL}}
   <link rel="stylesheet" href="/static/vendor/xterm/xterm.css">
   <script src="/static/vendor/xterm/xterm.js" defer></script>
@@ -39,6 +40,7 @@
     {{end}}
   </header>
   {{if .WSURL}}<div class="terminal-box" data-terminal data-url="{{.WSURL}}" data-csrf="{{.CSRF}}"></div>{{end}}
+{{template "dialog"}}
 </body>
 </html>
 {{end}}

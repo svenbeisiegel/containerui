@@ -1,7 +1,7 @@
 {{define "content"}}
 {{$f := .Data.Form}}
 <div class="page-head">
-  <div class="title-row">{{template "back_button" "/volumes"}}<h1>Create Volume</h1></div>
+  <div class="title-row">{{template "back_button" .Data.Back}}<h1>Create Volume</h1></div>
 </div>
 <section class="panel">
   <form method="post" action="/volumes" class="stack">
@@ -10,7 +10,7 @@
     <div class="fields">
       <label class="field">
         <span class="field-label">Name <span class="opt">optional</span></span>
-        <input name="name" value="{{$f.Name}}" placeholder="data" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" autocomplete="off" spellcheck="false">
+        <input name="name" value="{{$f.Name}}" placeholder="data" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" data-error="Use letters, digits, _ . and -, starting with a letter or digit." autocomplete="off" spellcheck="false">
         <small class="hint">Generated if empty (anonymous volume).</small>
       </label>
       <label class="field">

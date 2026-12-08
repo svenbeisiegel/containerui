@@ -47,7 +47,6 @@
         <div><button type="submit" class="primary" data-backup-submit disabled>Download backup</button></div>
       </form>
     </details>
-    {{if .Data.Restore}}<a class="button" href="/volumes/restore">Restore</a>{{end}}
     {{end}}
     <a class="button primary" href="/volumes/new">Create volume</a>
     {{template "refresh_button" (dict "Href" "/volumes" "Get" "/partials/volumes" "Target" "#volumes")}}

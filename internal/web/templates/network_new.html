@@ -10,7 +10,7 @@
     <div class="fields">
       <label class="field">
         <span class="field-label">Name <span class="req" aria-hidden="true">*</span></span>
-        <input name="name" value="{{$f.Name}}" placeholder="backend" required pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" autocomplete="off" spellcheck="false">
+        <input name="name" value="{{$f.Name}}" placeholder="backend" required pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" data-error="Use letters, digits, _ . and -, starting with a letter or digit." autocomplete="off" spellcheck="false">
         <small class="hint">Letters, digits, <code>_</code>, <code>.</code> and <code>-</code>.</small>
       </label>
       <label class="field">

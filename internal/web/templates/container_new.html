@@ -48,7 +48,7 @@
       </label>
       <label class="field">
         <span class="field-label">Name <span class="opt">optional</span></span>
-        <input name="name" value="{{$f.Name}}" placeholder="web" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" autocomplete="off" spellcheck="false">
+        <input name="name" value="{{$f.Name}}" placeholder="web" pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*" data-error="Use letters, digits, _ . and -, starting with a letter or digit." autocomplete="off" spellcheck="false">
         <small class="hint">Letters, digits, <code>_</code>, <code>.</code> and <code>-</code>. Generated if empty.</small>
       </label>
       <label class="field span-2">
@@ -213,7 +213,7 @@
         </label>
         <label class="field">
           <span class="field-label">Memory limit <span class="opt flag">--memory</span></span>
-          <input name="memory" value="{{$f.Memory}}" placeholder="512M" pattern="[0-9]+(\.[0-9]+)?[bkmgBKMG]?" autocomplete="off" spellcheck="false">
+          <input name="memory" value="{{$f.Memory}}" placeholder="512M" pattern="[0-9]+(\.[0-9]+)?[bkmgBKMG]?" data-error="A number with an optional unit b, k, m or g, for example 512m or 2g." autocomplete="off" spellcheck="false">
           <small class="hint">Number with unit <code>b</code>, <code>k</code>, <code>m</code> or <code>g</code>, e.g. <code>512M</code> or <code>1G</code>.</small>
         </label>
       </div>
@@ -222,12 +222,12 @@
       <div class="fields">
         <label class="field">
           <span class="field-label">Hostname <span class="opt flag">--hostname</span></span>
-          <input name="hostname" value="{{$f.Hostname}}" placeholder="web-01" pattern="[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?)*" autocomplete="off" spellcheck="false">
+          <input name="hostname" value="{{$f.Hostname}}" placeholder="web-01" pattern="[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?)*" data-error="A host name: letters, digits and -, in parts separated by dots, for example web-01." autocomplete="off" spellcheck="false">
           <small class="hint">Letters, digits and hyphens; dots separate labels.</small>
         </label>
         <label class="field">
           <span class="field-label">User <span class="opt flag">--user</span></span>
-          <input name="user" value="{{$f.User}}" placeholder="1000:1000" pattern="[A-Za-z0-9_][A-Za-z0-9_.\-]*(:[A-Za-z0-9_][A-Za-z0-9_.\-]*)?" autocomplete="off" spellcheck="false">
+          <input name="user" value="{{$f.User}}" placeholder="1000:1000" pattern="[A-Za-z0-9_][A-Za-z0-9_.\-]*(:[A-Za-z0-9_][A-Za-z0-9_.\-]*)?" data-error="A user name or ID, optionally with a group after a colon, for example 1000:1000." autocomplete="off" spellcheck="false">
           <small class="hint">User name, <code>uid</code> or <code>uid:gid</code> for the container process.</small>
         </label>
       </div>

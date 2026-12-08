@@ -112,12 +112,12 @@ func TestFavicon(t *testing.T) {
 func TestLayoutThemeAndBrand(t *testing.T) {
 	e := newEnv(t)
 	login := e.do("GET", "/login", nil).Body.String()
-	if !strings.Contains(login, "data-theme-toggle") {
-		t.Error("login page has no theme toggle")
+	if !strings.Contains(login, `data-theme-set="system"`) || !strings.Contains(login, `data-theme-set="dark"`) {
+		t.Error("login page has no theme switch")
 	}
 	e.login()
 	page := e.do("GET", "/", nil).Body.String()
-	for _, want := range []string{`<span class="brand">ContainerUI</span>`, "data-theme-toggle"} {
+	for _, want := range []string{`<span class="brand">ContainerUI</span>`, `data-theme-set="light"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("dashboard missing %q", want)
 		}
@@ -227,6 +227,8 @@ func TestBackButtons(t *testing.T) {
 		"/containers/web/edit":    "/containers/c0ffee000001",
 		"/containers/web":         "/containers",
 		"/volumes/new":            "/volumes",
+		"/volumes/new/scratch":    "/volumes/new",
+		"/volumes/new/backup":     "/volumes/new",
 		"/volumes/data":           "/volumes",
 		"/networks/new":           "/networks",
 		"/networks/backend":       "/networks",

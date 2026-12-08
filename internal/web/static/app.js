@@ -9,12 +9,8 @@ document.addEventListener("htmx:afterRequest", function (e) {
   }
 });
 
-// Ask before submitting forms marked data-confirm="question" (plain form
-// posts; htmx forms use hx-confirm).
-document.addEventListener("submit", function (e) {
-  var msg = e.target.getAttribute && e.target.getAttribute("data-confirm");
-  if (msg && !window.confirm(msg)) e.preventDefault();
-});
+// Confirmations (hx-confirm, data-confirm), tooltips, form validation and
+// the theme switch live in ui.js, which every page loads.
 
 // Submit a form when one of its fields marked data-autosubmit changes
 // (the namespace picker of the Kubernetes pages).
@@ -40,40 +36,6 @@ document.addEventListener("change", function (e) {
   });
 })();
 
-// Light/dark toggle. theme.js applied any stored choice already; a click
-// flips the effective theme and remembers it.
-(function () {
-  var root = document.documentElement;
-  var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-
-  function current() {
-    var t = root.getAttribute("data-theme");
-    if (t === "light" || t === "dark") return t;
-    return media && media.matches ? "dark" : "light";
-  }
-
-  function label() {
-    var next = current() === "dark" ? "light" : "dark";
-    var text = "Switch to " + next + " mode";
-    document.querySelectorAll("[data-theme-toggle]").forEach(function (b) {
-      b.setAttribute("aria-label", text);
-      b.setAttribute("title", text);
-    });
-  }
-
-  document.addEventListener("click", function (e) {
-    var btn = e.target.closest && e.target.closest("[data-theme-toggle]");
-    if (!btn) return;
-    var next = current() === "dark" ? "light" : "dark";
-    root.setAttribute("data-theme", next);
-    try { localStorage.setItem("cui-theme", next); } catch (err) { /* not persisted */ }
-    label();
-  });
-
-  if (media && media.addEventListener) media.addEventListener("change", label);
-  label();
-})();
-
 // On the sign-in page, keep the container runtime warm while the user types:
 // wslc stops its session after ~30s idle and restarting it takes seconds.
 // Pings stop after 10 minutes so an abandoned tab doesn't keep it alive.
@@ -93,8 +55,16 @@ document.addEventListener("change", function (e) {
 
   function load(form, file) {
     if (!file) return;
+    var drop = form.querySelector("[data-file-drop]") || form;
+    var err = drop.querySelector(".field-error");
+    if (err) err.remove();
     if (file.size > maxSize) {
-      window.alert(file.name + " is larger than 2 MiB.");
+      // Shown in the drop zone, not as a browser alert.
+      err = document.createElement("p");
+      err.className = "field-error";
+      err.setAttribute("role", "alert");
+      err.textContent = file.name + " is larger than 2 MiB.";
+      drop.appendChild(err);
       return;
     }
     var target = form.querySelector("[data-file-target]");
@@ -151,7 +121,9 @@ document.addEventListener("change", function (e) {
 // closes when one of its actions is submitted, and stays open when htmx
 // refreshes its table.
 (function () {
-  var OPEN = "details.menu[open], details.row-menu[open]";
+  // A menu shown as an action sheet (ui.js, .in-sheet) is the dialog's
+  // business: outside clicks and Escape here leave it alone.
+  var OPEN = "details.menu[open]:not(.in-sheet), details.row-menu[open]";
 
   function closeMenus(except) {
     document.querySelectorAll(OPEN).forEach(function (m) {
@@ -198,7 +170,13 @@ document.addEventListener("change", function (e) {
   }, true);
 
   document.addEventListener("click", function (e) {
-    if (e.target.closest) closeMenus(e.target.closest("details.menu, details.row-menu"));
+    if (!e.target.closest) return;
+    var menu = e.target.closest("details.menu, details.row-menu");
+    closeMenus(menu);
+    // A link picked from a menu closes it too (Connect, Watch logs and
+    // others open a new tab, so the page stays).
+    var link = menu && e.target.closest("a[href]");
+    if (link) setTimeout(function () { menu.open = false; }, 0);
   });
 
   document.addEventListener("keydown", function (e) {
@@ -238,6 +216,12 @@ document.addEventListener("change", function (e) {
     if (toggle && head) {
       var open = head.classList.toggle("open");
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      return;
+    }
+    // Picking an action closes the drop-down; the action itself still
+    // runs (the click's default and the form's submit come first).
+    if (head && head.classList.contains("open") && e.target.closest(".actions :is(a[href], button, summary)")) {
+      setTimeout(function () { closeHeads(null); }, 0);
     }
   });
   document.addEventListener("keydown", function (e) {
@@ -539,6 +523,9 @@ document.addEventListener("change", function (e) {
     var left = parseInt(t.getAttribute("data-left"), 10);
     if (t.getAttribute("data-status") === "running" || isNaN(left)) return;
     left = Math.max(left, 1000);
+    // The bar at the bottom of the toast shows the time left (app.css).
+    t.style.setProperty("--left", left + "ms");
+    t.classList.add("counting");
     var started = 0, timer = null, hover = t.matches(":hover"), focus = t.contains(document.activeElement);
     function run() {
       if (timer || hover || focus) return;

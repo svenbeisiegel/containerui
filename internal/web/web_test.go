@@ -252,8 +252,9 @@ func TestPagesRender(t *testing.T) {
 		"/partials/images":         {`id="images"`},
 		"/partials/activity":       {`id="activity"`},
 		"/events/activity":         {`id="activity"`, "No recent activity."},
-		"/volumes":                 {`href="/volumes/new"`, "Prune volumes", "--all", "cache", `href="/volumes/data"`, `href="/containers/web"`, `id="volume-backup-form"`, `href="/volumes/restore"`, `form="volume-backup-form"`},
-		"/volumes/new":             {"Create Volume", `action="/volumes"`, `name="driver"`, `name="opt_type"`, `name="opt_device"`, `name="opt_o"`},
+		"/volumes":                 {`href="/volumes/new"`, "Prune volumes", "--all", "cache", `href="/volumes/data"`, `href="/containers/web"`, `id="volume-backup-form"`, `form="volume-backup-form"`},
+		"/volumes/new":             {"Create Volume", `href="/volumes/new/scratch"`, `href="/volumes/new/backup"`},
+		"/volumes/new/scratch":     {"Create Volume", `action="/volumes"`, `name="driver"`, `name="opt_type"`, `name="opt_device"`, `name="opt_o"`},
 		"/partials/volumes":        {`id="volumes"`, "cache"},
 		"/volumes/data":            {"Inspect", "/var/lib/docker/volumes/data/_data", "web", `action="/volumes/backup"`},
 	}

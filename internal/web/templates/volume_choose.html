@@ -1,0 +1,20 @@
+{{define "content"}}
+<div class="page-head">
+  <div class="title-row">
+    {{template "back_button" "/volumes"}}
+    <h1>Create Volume</h1>
+  </div>
+</div>
+<nav class="source-cards" aria-label="How to create the volume">
+  <a class="source-card" href="/volumes/new/scratch">
+    <svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 8v8M8 12h8"/></g></svg>
+    <span class="source-title">From scratch</span>
+    <span class="source-sub">An empty volume, with a driver and options</span>
+  </a>
+  <a class="source-card" href="/volumes/new/backup">
+    <svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5h17v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M2.5 4.5a1 1 0 0 1 1-1h17a1 1 0 0 1 1 1v3h-19z"/><path d="M12 17.5v-6M9.5 14 12 11.5l2.5 2.5"/></g></svg>
+    <span class="source-title">From backup</span>
+    <span class="source-sub">Restore volumes from a backup file</span>
+  </a>
+</nav>
+{{end}}

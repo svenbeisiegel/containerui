@@ -18,7 +18,7 @@
     <div class="fields">
       <label class="field">
         <span class="field-label">Project name{{if not $f.Edit}} <span class="opt">optional if the file sets <code>name:</code></span>{{end}}</span>
-        <input name="project" value="{{$f.Project}}" placeholder="shop" pattern="[a-z0-9][a-z0-9_\-]*" autocomplete="off" spellcheck="false"
+        <input name="project" value="{{$f.Project}}" placeholder="shop" pattern="[a-z0-9][a-z0-9_\-]*" data-error="Use lower-case letters, digits, _ and -, starting with a letter or digit." autocomplete="off" spellcheck="false"
                {{if $f.Edit}}readonly{{end}} data-compose-project>
         <small class="hint">{{if $f.Edit}}The project name cannot be changed.{{else}}Lowercase letters, digits, <code>-</code> and <code>_</code>. Prefixes the container, network and volume names.{{end}}</small>
       </label>

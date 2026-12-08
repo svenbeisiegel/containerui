@@ -376,16 +376,26 @@ const (
 	restoreMerge   = "merge"
 )
 
+// handleVolumeRestorePage is "From backup" under Create Volume: the
+// backup file upload.
 func (s *Server) handleVolumeRestorePage(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.restoreSupported(w, r); ok {
 		s.renderRestore(w, r, volumeRestoreView{})
 	}
 }
 
+// handleVolumeRestoreOld sends the former address of the upload page to
+// its place under Create Volume.
+func (s *Server) handleVolumeRestoreOld(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.restoreSupported(w, r); ok {
+		http.Redirect(w, r, "/volumes/new/backup", http.StatusMovedPermanently)
+	}
+}
+
 func (s *Server) renderRestore(w http.ResponseWriter, r *http.Request, v volumeRestoreView) {
 	v.CSRF = sessionFrom(r).CSRF
 	v.Drivers = s.caps().VolumeDrivers
-	s.render(w, "volume_restore", s.newPage(r, "Restore volumes", "volumes", v))
+	s.render(w, "volume_restore", s.newPage(r, "Create volume", "volumes", v))
 }
 
 // handleVolumeRestoreUpload stages an uploaded backup file. The upload
@@ -563,7 +573,7 @@ func (s *Server) handleVolumeRestoreDiscard(w http.ResponseWriter, r *http.Reque
 		s.uploads.remove(st.ID)
 		s.log.Info("volume backup upload discarded", "file", st.FileName, "user", st.Owner)
 	}
-	redirect(w, r, "/volumes")
+	redirect(w, r, "/volumes/new/backup")
 }
 
 // handleVolumeRestore starts restoring the chosen volumes of an upload in

@@ -20,8 +20,15 @@
 
   function load(file) {
     if (!file) return;
+    var old = drop.querySelector(".field-error");
+    if (old) old.remove();
     if (file.size > maxSize) {
-      window.alert(file.name + " is larger than 512 KiB.");
+      // Shown in the drop zone, not as a browser alert.
+      var err = document.createElement("p");
+      err.className = "field-error";
+      err.setAttribute("role", "alert");
+      err.textContent = file.name + " is larger than 512 KiB.";
+      drop.appendChild(err);
       return;
     }
     var reader = new FileReader();

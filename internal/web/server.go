@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -30,6 +31,10 @@ import (
 
 //go:embed templates static
 var assets embed.FS
+
+// The bundled Inter font (static/fonts) is served as font/woff2; Go's own
+// type table does not know the extension.
+func init() { _ = mime.AddExtensionType(".woff2", "font/woff2") }
 
 const sessionCookie = "cui_session"
 
@@ -195,7 +200,7 @@ func (s *Server) Close() {
 }
 
 func (s *Server) parseTemplates() error {
-	pages := []string{"login", "login_mfa", "login_mfa_setup", "account", "dashboard", "containers", "container_choose", "container_import", "container_new", "container_detail", "images", "image_detail", "image_pull", "volumes", "volume_new", "volume_detail", "volume_restore", "volume_files", "volume_edit", "compose", "compose_new", "compose_detail", "networks", "network_new", "network_detail", "system", "events", "activity",
+	pages := []string{"login", "login_mfa", "login_mfa_setup", "account", "dashboard", "containers", "container_choose", "container_import", "container_new", "container_detail", "images", "image_detail", "image_pull", "volumes", "volume_choose", "volume_new", "volume_detail", "volume_restore", "volume_files", "volume_edit", "compose", "compose_new", "compose_detail", "networks", "network_new", "network_detail", "system", "events", "activity",
 		"kube_dashboard", "kube_workloads", "kube_workload", "kube_pods", "kube_pod", "kube_services", "kube_service", "kube_storage", "kube_pvc", "kube_nodes", "kube_node", "kube_cluster_events"}
 	for _, p := range pages {
 		t, err := template.New(p).Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/partials.html", "templates/kube_partials.html", "templates/"+p+".html")
@@ -310,12 +315,14 @@ func (s *Server) registerRuntimeRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /volumes", s.handleVolumes)
 	m.HandleFunc("GET /partials/volumes", s.handleVolumesPartial)
 	m.HandleFunc("GET /volumes/new", s.handleVolumeNew)
+	m.HandleFunc("GET /volumes/new/scratch", s.handleVolumeScratch)
+	m.HandleFunc("GET /volumes/new/backup", s.handleVolumeRestorePage)
 	m.HandleFunc("POST /volumes", s.handleVolumeCreate)
 	m.HandleFunc("GET /volumes/{name}", s.handleVolumeDetail)
 	m.HandleFunc("POST /volumes/delete", s.handleVolumeDelete)
 	m.HandleFunc("POST /volumes/prune", s.handleVolumePrune)
 	m.HandleFunc("POST /volumes/backup", s.handleVolumeBackup)
-	m.HandleFunc("GET /volumes/restore", s.handleVolumeRestorePage)
+	m.HandleFunc("GET /volumes/restore", s.handleVolumeRestoreOld)
 	m.HandleFunc("POST /volumes/restore/upload", s.handleVolumeRestoreUpload)
 	m.HandleFunc("GET /volumes/restore/{id}", s.handleVolumeRestoreChoose)
 	m.HandleFunc("POST /volumes/restore/{id}", s.handleVolumeRestore)

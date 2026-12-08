@@ -197,3 +197,28 @@ func TestImportCompose(t *testing.T) {
 		t.Errorf("build-only service: %d", w.Code)
 	}
 }
+
+// Create Volume asks the same way: from scratch or from a backup file, and
+// the former restore address leads to the backup page.
+func TestVolumeCreateChooser(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	body := e.do("GET", "/volumes/new", nil).Body.String()
+	for _, want := range []string{`href="/volumes/new/scratch"`, `href="/volumes/new/backup"`, `class="source-card"`, "From scratch", "From backup"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("volume chooser misses %q", want)
+		}
+	}
+	if strings.Contains(body, `name="driver"`) {
+		t.Error("chooser shows the create form")
+	}
+	if body := e.do("GET", "/volumes/new/backup", nil).Body.String(); !strings.Contains(body, `action="/volumes/restore/upload"`) || !strings.Contains(body, "From backup") {
+		t.Error("From backup does not show the upload form")
+	}
+	if w := e.do("GET", "/volumes/restore", nil); w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/volumes/new/backup" {
+		t.Errorf("/volumes/restore = %d %q", w.Code, w.Header().Get("Location"))
+	}
+	if body := e.do("GET", "/volumes", nil).Body.String(); strings.Contains(body, `href="/volumes/restore"`) {
+		t.Error("the volume list still has its own Restore button")
+	}
+}

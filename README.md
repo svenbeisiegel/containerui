@@ -475,7 +475,8 @@ while they are read. *Stop the containers using these volumes during the
 backup* stops them first and starts them again afterwards, also when the
 download is aborted.
 
-**Restore** on the volume list uploads a backup file. It is checked
+To restore, choose **Create volume → From backup** and upload a backup
+file. It is checked
 completely, then you choose which of its volumes to restore, under which
 name, and what happens when that volume exists: *Skip* (the default),
 *Replace its content* (empty it first) or *Merge into its content*

@@ -55,6 +55,18 @@
     if (cols !== term.cols || rows !== term.rows) term.resize(cols, rows);
   }
 
+  // The terminal colours come from app.css (--term-*), dark in both themes.
+  function termTheme() {
+    var cs = getComputedStyle(document.documentElement);
+    function v(name, fallback) { return cs.getPropertyValue(name).trim() || fallback; }
+    return {
+      background: v("--term-bg", "#071026"),
+      foreground: v("--term-fg", "#e6edf7"),
+      cursor: v("--term-cursor", "#00a1e0"),
+      selectionBackground: v("--term-selection", "#35508a")
+    };
+  }
+
   function connect() {
     if (session || !window.Terminal) return;
 
@@ -65,7 +77,23 @@
       fontFamily: 'ui-monospace, "Cascadia Mono", Consolas, monospace',
       fontSize: 14,
       scrollback: 5000,
-      theme: { background: "#071026", foreground: "#e6edf7", cursor: "#00a1e0", selectionBackground: "#35508a" }
+      theme: termTheme(),
+      // Links in the output (OSC 8) open after the in-app dialog showed
+      // where they lead, instead of xterm's own window.confirm.
+      linkHandler: {
+        allowNonHttpProtocols: false,
+        activate: function (ev, uri) {
+          if (!/^https?:\/\//i.test(uri) || !window.CUI) return;
+          window.CUI.confirm({
+            title: "Open this link?",
+            message: "The terminal output links to an address outside ContainerUI. Only open it if you trust it.",
+            detail: uri,
+            ok: "Open in new tab"
+          }).then(function (yes) {
+            if (yes) window.open(uri, "_blank", "noopener,noreferrer");
+          });
+        }
+      }
     });
     lastTerm = term;
     term.open(box);
