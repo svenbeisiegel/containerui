@@ -32,7 +32,7 @@
     </details>
     <details class="menu">
       <summary class="button">Upload</summary>
-      <form class="menu-panel stack" data-volume-file-upload data-url="{{$v.UploadURL}}" data-csrf="{{.CSRF}}">
+      <form class="menu-panel stack" data-volume-file-upload data-keep-open data-url="{{$v.UploadURL}}" data-csrf="{{.CSRF}}">
         <label class="field">
           <span class="field-label">Files</span>
           <input type="file" name="files" multiple required>

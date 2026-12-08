@@ -9,7 +9,7 @@
     <label class="field">
       <span class="field-label">Image reference <span class="req" aria-hidden="true">*</span></span>
       <input name="ref" value="{{.Data.Ref}}" required placeholder="e.g. alpine:latest or ghcr.io/org/app:1.0" class="mono-input" autocomplete="off" spellcheck="false" autofocus>
-      <small class="hint">The pull runs in the background; you get a notice when it is done, and can follow it under Events → Activity.</small>
+      <small class="hint">The pull runs in the background: a notification in the bottom right shows it running and then how it ended; Events → Activity has its output.</small>
     </label>
     <div><button type="submit" class="primary">Pull image</button></div>
   </form>

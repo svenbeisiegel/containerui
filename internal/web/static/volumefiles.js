@@ -58,16 +58,14 @@
     });
   }
 
-  // A successful action from a header menu swaps the table: close the menu
-  // and clear its form.
+  // A header menu closes when its form is sent (app.js); a successful
+  // action swaps the table: clear the menu's form. A failed one
+  // (activity-failed, the toast tells why) keeps what was typed.
   document.body.addEventListener("htmx:afterSwap", function (e) {
     if (!e.detail.target || e.detail.target.id !== "volume-files") return;
-    var table = document.getElementById("volume-files");
-    if (table && table.querySelector(".flash.error")) return;
-    document.querySelectorAll(".page-head details.menu[open]").forEach(function (d) {
-      d.open = false;
-      var f = d.querySelector("form");
-      if (f && !f.hasAttribute("data-volume-file-upload")) f.reset();
-    });
+    var trig = e.detail.xhr && e.detail.xhr.getResponseHeader("HX-Trigger");
+    if (trig && trig.indexOf("activity-failed") >= 0) return;
+    var f = e.detail.requestConfig && e.detail.requestConfig.elt && e.detail.requestConfig.elt.closest("form");
+    if (f && f.closest(".page-head details.menu") && !f.hasAttribute("data-volume-file-upload")) f.reset();
   });
 })();

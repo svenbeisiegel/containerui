@@ -151,6 +151,9 @@ func (s *Server) handleVolumeBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// From here on the backup is a running activity: its toast shows it
+	// while the download lasts.
+	act := s.beginActivity(r, volumeJobKind, target)
 	var lines []string
 	progress := func(l string) { lines = append(lines, l) }
 	var stopped []runtime.Container
@@ -160,7 +163,9 @@ func (s *Server) handleVolumeBackup(w http.ResponseWriter, r *http.Request) {
 			if serr := s.startAgain(r.Context(), stopped, progress); serr != nil {
 				err = errors.Join(err, serr)
 			}
-			fail(err)
+			s.log.Warn("volume backup failed", "volumes", names, "user", user, "error", err)
+			act.finish(w, r, "", userError(err), lines, true)
+			redirect(w, r, "/volumes")
 			return
 		}
 	}
@@ -187,17 +192,16 @@ func (s *Server) handleVolumeBackup(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Warn("volume backup failed", "volumes", names, "user", user, "bytes", hw.n, "error", err)
 		if !hw.committed {
-			s.recordActivity(w, r, volumeJobKind, target, "", userError(err), lines, true)
+			act.finish(w, r, "", userError(err), lines, true)
 			redirect(w, r, "/volumes")
 			return
 		}
 		// The download already started: the browser shows it as failed.
-		s.jobs.Record(volumeJobKind, target, user, lines, fmt.Errorf("download incomplete: %s", userError(err)))
+		act.finish(w, r, "", "download incomplete: "+userError(err), lines, true)
 		return
 	}
 	s.log.Info("volume backup downloaded", "volumes", names, "compression", comp, "bytes", hw.n, "user", user)
-	lines = append([]string{fmt.Sprintf("Downloaded %s (%s).", filename, volbackup.FormatBytes(hw.n))}, lines...)
-	s.jobs.Record(volumeJobKind, target, user, lines, nil)
+	act.finish(w, r, fmt.Sprintf("Downloaded %s (%s).", filename, volbackup.FormatBytes(hw.n)), "", lines, true)
 }
 
 // backupManifest describes the named volumes for a backup file.

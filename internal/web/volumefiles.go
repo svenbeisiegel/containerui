@@ -116,7 +116,6 @@ type volumeFilesView struct {
 	Crumbs  []crumb
 	Entries []fileRow
 	Err     string
-	Flash   *flash
 	CSRF    string
 }
 
@@ -178,8 +177,8 @@ func pathParam(r *http.Request) (string, error) {
 	return runtime.VolumeRel(p)
 }
 
-func (s *Server) loadVolumeFiles(r *http.Request, vb runtime.VolumeBrowser, volume, dir string, f *flash) volumeFilesView {
-	v := volumeFilesView{Volume: volume, Dir: dir, Crumbs: crumbsOf(dir), Flash: f, CSRF: sessionFrom(r).CSRF}
+func (s *Server) loadVolumeFiles(r *http.Request, vb runtime.VolumeBrowser, volume, dir string) volumeFilesView {
+	v := volumeFilesView{Volume: volume, Dir: dir, Crumbs: crumbsOf(dir), CSRF: sessionFrom(r).CSRF}
 	entries, err := vb.ListVolumeDir(r.Context(), volume, dir)
 	if err != nil {
 		v.Err = userError(err)
@@ -215,7 +214,7 @@ func (s *Server) handleVolumeFiles(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, userError(err), http.StatusBadRequest)
 		return
 	}
-	v := s.loadVolumeFiles(r, vb, volume, dir, nil)
+	v := s.loadVolumeFiles(r, vb, volume, dir)
 	title := "Files · " + volume
 	s.render(w, "volume_files", s.newPage(r, title, "volumes", v))
 }
@@ -230,7 +229,7 @@ func (s *Server) handleVolumeFilesPartial(w http.ResponseWriter, r *http.Request
 		http.Error(w, userError(err), http.StatusBadRequest)
 		return
 	}
-	s.renderPartial(w, "volume_files_table", s.loadVolumeFiles(r, vb, r.PathValue("name"), dir, nil))
+	s.renderPartial(w, "volume_files_table", s.loadVolumeFiles(r, vb, r.PathValue("name"), dir))
 }
 
 // fileStatus is the HTTP status for a file error.
@@ -375,25 +374,22 @@ func (s *Server) handleVolumeFileSave(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// filesResult records a file action and shows the folder again: the table
-// for htmx, the page otherwise.
+// filesResult records a file action (Activity tab, toast) and shows the
+// folder again: the table for htmx, the page otherwise.
 func (s *Server) filesResult(w http.ResponseWriter, r *http.Request, vb runtime.VolumeBrowser, volume, dir, target, msg string, err error) {
 	errMsg := ""
-	f := okFlash("%s", msg)
 	if err != nil {
 		errMsg = userError(err)
-		f = errFlash(err)
 		s.log.Warn("volume file action failed", "volume", volume, "action", target, "error", err)
 	} else {
 		s.log.Info("volume file action", "volume", volume, "action", target, "user", sessionFrom(r).Username)
 	}
 	s.recordActivity(w, r, volumeJobKind, volume+": "+target, msg, errMsg, nil, !isHTMX(r))
 	if !isHTMX(r) {
-		sessionFrom(r).SetFlash(f.Msg)
 		http.Redirect(w, r, filesURL(volume, "", dir), http.StatusSeeOther)
 		return
 	}
-	s.renderPartial(w, "volume_files_table", s.loadVolumeFiles(r, vb, volume, dir, f))
+	s.renderPartial(w, "volume_files_table", s.loadVolumeFiles(r, vb, volume, dir))
 }
 
 // formPaths reads the folder (path) and the entry name (name) of a form.
@@ -497,6 +493,7 @@ func (s *Server) handleVolumeUpload(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("overwrite") == "1" {
 		rule = runtime.ExistAny
 	}
+	act := s.beginActivity(r, volumeJobKind, volume+": upload to /"+dir)
 	var done, failed []string
 	for _, fh := range r.MultipartForm.File["files"] {
 		name := path.Base(strings.ReplaceAll(fh.Filename, `\`, "/"))
@@ -530,12 +527,9 @@ func (s *Server) handleVolumeUpload(w http.ResponseWriter, r *http.Request) {
 			errMsg = msg + " " + errMsg
 		}
 	}
-	s.recordActivity(w, r, volumeJobKind, volume+": upload to /"+dir, msg, errMsg, nil, true)
-	if errMsg == "" {
-		// The page shows it after the script reloads; errors the script
-		// shows itself.
-		sessionFrom(r).SetFlash(msg)
-	}
+	// The toast shows the result after the script reloads the page;
+	// errors the script also shows itself.
+	act.finish(w, r, msg, errMsg, nil, true)
 	status := http.StatusOK
 	if len(done) == 0 {
 		status = http.StatusUnprocessableEntity

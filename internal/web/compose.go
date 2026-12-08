@@ -92,7 +92,6 @@ func (s *Server) loadProjects(ctx context.Context) ([]compose.Project, error) {
 type composeListView struct {
 	Projects []compose.Project
 	Err      string
-	Flash    *flash
 	CSRF     string
 }
 
@@ -100,8 +99,8 @@ type composePage struct {
 	List composeListView
 }
 
-func (s *Server) loadComposeList(r *http.Request, f *flash) composeListView {
-	v := composeListView{Flash: f, CSRF: sessionFrom(r).CSRF}
+func (s *Server) loadComposeList(r *http.Request) composeListView {
+	v := composeListView{CSRF: sessionFrom(r).CSRF}
 	ps, err := s.loadProjects(r.Context())
 	if err != nil {
 		v.Err = userError(err)
@@ -114,7 +113,7 @@ func (s *Server) handleCompose(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.requireCompose(w, r); !ok {
 		return
 	}
-	data := composePage{List: s.loadComposeList(r, nil)}
+	data := composePage{List: s.loadComposeList(r)}
 	s.render(w, "compose", s.newPage(r, "Compose", "compose", data))
 }
 
@@ -122,7 +121,7 @@ func (s *Server) handleComposePartial(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.requireCompose(w, r); !ok {
 		return
 	}
-	s.renderPartial(w, "compose_table", s.loadComposeList(r, nil))
+	s.renderPartial(w, "compose_table", s.loadComposeList(r))
 }
 
 // ---- compose jobs (listed under Events → Activity) ----
@@ -383,11 +382,6 @@ func (s *Server) deployCompose(w http.ResponseWriter, r *http.Request, c runtime
 		fail(err)
 		return
 	}
-	verb := "Deploying"
-	if f.Edit {
-		verb = "Applying changes to"
-	}
-	sessionFrom(r).SetFlash(fmt.Sprintf("%s project %s…", verb, f.Project))
 	redirect(w, r, "/compose/"+f.Project)
 }
 
@@ -540,16 +534,20 @@ func (s *Server) handleComposeAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := s.target(p)
-	var f *flash
 	var err error
 	switch action {
 	case "delete":
+		// Done right away: an activity that ends with the request.
+		act := s.beginActivity(r, composeJobKind, p.Name+" delete compose file")
 		if err = s.store.Delete(p.Name); errors.Is(err, os.ErrNotExist) {
 			err = fmt.Errorf("%w: no compose file is stored for project %s", runtime.ErrNotFound, p.Name)
 		}
+		redirecting := !isHTMX(r) || r.PostFormValue("view") == "detail"
 		if err == nil {
 			s.log.Info("compose file deleted", "project", p.Name, "user", sessionFrom(r).Username)
-			f = okFlash("The compose file of project %s was deleted.", p.Name)
+			act.finish(w, r, fmt.Sprintf("The compose file of project %s was deleted.", p.Name), "", nil, redirecting)
+		} else {
+			act.finish(w, r, "", userError(err), nil, redirecting)
 		}
 	case "up":
 		if !p.Stored {
@@ -559,13 +557,11 @@ func (s *Server) handleComposeAction(w http.ResponseWriter, r *http.Request) {
 		err = s.startComposeJob(r, p.Name, action, func(ctx context.Context, progress func(string)) error {
 			return c.ComposeUp(ctx, t, progress)
 		})
-		f = okFlash("Deploying project %s…", p.Name)
 	case "down":
 		volumes := r.PostFormValue("volumes") == "true"
 		err = s.startComposeJob(r, p.Name, action, func(ctx context.Context, progress func(string)) error {
 			return c.ComposeDown(ctx, t, volumes, progress)
 		})
-		f = okFlash("Taking project %s down…", p.Name)
 	default:
 		if action == "pull" && t.File == "" {
 			err = fmt.Errorf("%w: pulling needs the compose file; edit the project first", runtime.ErrInvalid)
@@ -574,27 +570,18 @@ func (s *Server) handleComposeAction(w http.ResponseWriter, r *http.Request) {
 		err = s.startComposeJob(r, p.Name, action, func(ctx context.Context, progress func(string)) error {
 			return c.ComposeAction(ctx, t, action, progress)
 		})
-		f = okFlash("%s project %s…", map[string]string{"start": "Starting", "stop": "Stopping", "restart": "Restarting", "pull": "Pulling images of"}[action], p.Name)
-	}
-	if err != nil {
-		f = errFlash(err)
 	}
 	redirecting := !isHTMX(r) || r.PostFormValue("view") == "detail"
-	switch {
-	case action == "delete":
-		// Done right away: recorded as finished.
-		target := p.Name + " delete compose file"
+	if action != "delete" {
 		if err != nil {
-			s.recordActivity(w, r, composeJobKind, target, "", f.Msg, nil, redirecting)
-		} else {
-			s.recordActivity(w, r, composeJobKind, target, f.Msg, "", nil, redirecting)
+			// Refused before a job started: a failed activity.
+			s.recordActivity(w, r, composeJobKind, p.Name+" "+action, "", userError(err), nil, redirecting)
+		} else if !redirecting {
+			activityChanged(w, r) // the job runs: its toast shows it
 		}
-	case err == nil && !redirecting:
-		activityChanged(w, r) // the job runs: the navigation shows it
 	}
 
 	if redirecting {
-		sessionFrom(r).SetFlash(f.Msg)
 		to := "/compose/" + p.Name
 		if r.PostFormValue("view") != "detail" || (action == "delete" && err == nil && !p.Deployed()) {
 			to = "/compose"
@@ -602,7 +589,7 @@ func (s *Server) handleComposeAction(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, to)
 		return
 	}
-	s.renderPartial(w, "compose_table", s.loadComposeList(r, f))
+	s.renderPartial(w, "compose_table", s.loadComposeList(r))
 }
 
 // composeReturnRe matches the pages a container action may return to.

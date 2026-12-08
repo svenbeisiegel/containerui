@@ -291,16 +291,16 @@ func TestContainerActions(t *testing.T) {
 	e := newEnv(t)
 	e.login()
 	w := e.post("/containers/c0ffee000001/stop", url.Values{"name": {"web"}, "view": {"list"}}, htmx)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Container web stopped.") || !strings.Contains(w.Body.String(), `id="containers"`) {
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), `class="flash`) || !strings.Contains(w.Body.String(), `id="containers"`) || !strings.Contains(e.activity(), "Container web stopped.") {
 		t.Fatalf("stop = %d\n%s", w.Code, w.Body.String())
 	}
 	w = e.post("/containers/c0ffee000001/restart", url.Values{"name": {"web"}, "view": {"list"}}, htmx)
-	if !strings.Contains(w.Body.String(), "Container web restarted.") {
+	if !strings.Contains(e.activity(), "Container web restarted.") {
 		t.Errorf("restart: %s", w.Body.String())
 	}
 	// Deleting a running container without force reports a conflict.
 	w = e.post("/containers/c0ffee000001/delete", url.Values{"name": {"web"}, "view": {"list"}}, htmx)
-	if !strings.Contains(w.Body.String(), "container is running") || !strings.Contains(w.Body.String(), "flash error") {
+	if !strings.Contains(e.activity(), "container is running") || !strings.Contains(w.Header().Get("HX-Trigger"), "activity-failed") {
 		t.Errorf("delete running: %s", w.Body.String())
 	}
 	// Detail view redirects back to the detail page (or the list after delete).
@@ -308,8 +308,8 @@ func TestContainerActions(t *testing.T) {
 	if w.Header().Get("HX-Redirect") != "/containers" {
 		t.Errorf("detail delete redirect = %q", w.Header().Get("HX-Redirect"))
 	}
-	if w := e.do("GET", "/containers", nil); !strings.Contains(w.Body.String(), "Container web deleted.") {
-		t.Error("flash not shown after redirect")
+	if w := e.do("GET", "/containers", nil); strings.Contains(w.Body.String(), "Container web deleted.") || !strings.Contains(e.activity(), "Container web deleted.") {
+		t.Error("a flash after the redirect, or no activity")
 	}
 	if w := e.post("/containers/c0ffee000002/explode", nil, htmx); w.Code != http.StatusNotFound {
 		t.Errorf("unknown action = %d", w.Code)
@@ -342,8 +342,8 @@ func TestCreateContainer(t *testing.T) {
 	if c == nil || c.State != runtime.StateRunning || c.Command != "sh -c echo hi" {
 		t.Fatalf("created container = %+v", c)
 	}
-	if !strings.Contains(e.do("GET", "/containers", nil).Body.String(), "Container new1 created and started.") {
-		t.Error("flash missing")
+	if strings.Contains(e.do("GET", "/containers", nil).Body.String(), `class="flash`) || !strings.Contains(e.activity(), "Container new1 created and started.") {
+		t.Error("flash shown or activity missing")
 	}
 
 	form.Set("ports", "notaport")
@@ -364,13 +364,13 @@ func TestCreateContainer(t *testing.T) {
 func TestImageActions(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	// From the pull page: back to the list with a flash.
+	// From the pull page: back to the list, where the toast shows the pull.
 	w := e.post("/images/pull", url.Values{"ref": {"busybox:1.36"}})
 	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/images" {
 		t.Fatalf("pull = %d %v", w.Code, w.Header())
 	}
 	e.jobs.Wait()
-	if body := e.do("GET", "/images", nil).Body.String(); !strings.Contains(body, "Pulling busybox:1.36") || !strings.Contains(body, "busybox") {
+	if body := e.do("GET", "/images", nil).Body.String(); strings.Contains(body, "Pulling busybox:1.36") || !strings.Contains(body, "busybox") {
 		t.Errorf("images after pull:\n%s", body)
 	}
 	w = e.do("GET", "/partials/activity", nil, htmx)

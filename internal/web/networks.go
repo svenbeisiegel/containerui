@@ -25,7 +25,6 @@ type networkRow struct {
 type networksView struct {
 	Networks []networkRow
 	Err      string
-	Flash    *flash
 	CSRF     string
 }
 
@@ -100,8 +99,8 @@ func (s *Server) networkUsers(ctx context.Context) ([]runtime.Container, map[str
 	return cs, users
 }
 
-func (s *Server) loadNetworks(r *http.Request, f *flash) networksView {
-	v := networksView{Flash: f, CSRF: sessionFrom(r).CSRF}
+func (s *Server) loadNetworks(r *http.Request) networksView {
+	v := networksView{CSRF: sessionFrom(r).CSRF}
 	nets, err := s.rt.ListNetworks(r.Context())
 	if err != nil {
 		v.Err = userError(err)
@@ -125,7 +124,7 @@ func (s *Server) handleNetworks(w http.ResponseWriter, r *http.Request) {
 	if !s.networksSupported(w, r) {
 		return
 	}
-	data := networksPage{Networks: s.loadNetworks(r, nil)}
+	data := networksPage{Networks: s.loadNetworks(r)}
 	s.render(w, "networks", s.newPage(r, "Networks", "networks", data))
 }
 
@@ -143,7 +142,7 @@ func (s *Server) handleNetworkNew(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleNetworksPartial(w http.ResponseWriter, r *http.Request) {
 	if s.networksSupported(w, r) {
-		s.renderPartial(w, "networks_table", s.loadNetworks(r, nil))
+		s.renderPartial(w, "networks_table", s.loadNetworks(r))
 	}
 }
 
@@ -175,15 +174,15 @@ func (s *Server) handleNetworkCreate(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, "/networks")
 }
 
-// networkResult records a network action in the Activity tab and answers
+// networkResult ends a network action (Activity tab, toast) and answers
 // with a fresh table (htmx) or a redirect to the list.
-func (s *Server) networkResult(w http.ResponseWriter, r *http.Request, target, msg, errMsg string, out []string) {
-	s.recordActivity(w, r, networkJobKind, target, msg, errMsg, out, !isHTMX(r))
+func (s *Server) networkResult(w http.ResponseWriter, r *http.Request, act *activity, msg, errMsg string, out []string) {
+	act.finish(w, r, msg, errMsg, out, !isHTMX(r))
 	if !isHTMX(r) {
 		http.Redirect(w, r, "/networks", http.StatusSeeOther)
 		return
 	}
-	s.renderPartial(w, "networks_table", s.loadNetworks(r, nil))
+	s.renderPartial(w, "networks_table", s.loadNetworks(r))
 }
 
 func (s *Server) handleNetworkDelete(w http.ResponseWriter, r *http.Request) {
@@ -191,6 +190,7 @@ func (s *Server) handleNetworkDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PostFormValue("name")
+	act := s.beginActivity(r, networkJobKind, "delete "+name)
 	err := s.rt.RemoveNetwork(r.Context(), name)
 	var msg, errMsg string
 	if err != nil {
@@ -205,7 +205,7 @@ func (s *Server) handleNetworkDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.PostFormValue("view") == "detail" {
 		// Back to the detail page on failure, to the list once it is gone.
-		s.recordActivity(w, r, networkJobKind, "delete "+name, msg, errMsg, nil, true)
+		act.finish(w, r, msg, errMsg, nil, true)
 		to := "/networks"
 		if err != nil {
 			to = "/networks/" + url.PathEscape(name)
@@ -213,17 +213,18 @@ func (s *Server) handleNetworkDelete(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, to)
 		return
 	}
-	s.networkResult(w, r, "delete "+name, msg, errMsg, nil)
+	s.networkResult(w, r, act, msg, errMsg, nil)
 }
 
 func (s *Server) handleNetworkPrune(w http.ResponseWriter, r *http.Request) {
 	if !s.networksSupported(w, r) {
 		return
 	}
+	act := s.beginActivity(r, networkJobKind, "prune")
 	out, err := s.rt.PruneNetworks(r.Context())
 	if err != nil {
 		s.log.Warn("network prune failed", "error", err)
-		s.networkResult(w, r, "prune", "", userError(err), nil)
+		s.networkResult(w, r, act, "", userError(err), nil)
 		return
 	}
 	s.log.Info("networks pruned", "user", sessionFrom(r).Username)
@@ -231,7 +232,7 @@ func (s *Server) handleNetworkPrune(w http.ResponseWriter, r *http.Request) {
 	if out == "" {
 		msg = "No unused networks to prune."
 	}
-	s.networkResult(w, r, "prune", msg, "", lines(out))
+	s.networkResult(w, r, act, msg, "", lines(out))
 }
 
 func (s *Server) handleNetworkDetail(w http.ResponseWriter, r *http.Request) {
@@ -240,7 +241,7 @@ func (s *Server) handleNetworkDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	name := r.PathValue("name")
 	v := networkDetailView{Name: name, CSRF: sessionFrom(r).CSRF}
-	for _, row := range s.loadNetworks(r, nil).Networks {
+	for _, row := range s.loadNetworks(r).Networks {
 		if row.Name == name || row.ID == name {
 			v.Network = &row
 		}
@@ -348,13 +349,16 @@ func (s *Server) handleNetworkConnect(w http.ResponseWriter, r *http.Request) {
 	user := sessionFrom(r).Username
 	target := network + ": connect " + container
 	if container == "" {
-		sessionFrom(r).SetFlash("Choose a container to connect.")
-	} else if err := s.rt.ConnectNetwork(r.Context(), network, container, opts); err != nil {
-		s.log.Warn("network connect failed", "network", network, "container", container, "user", user, "error", err)
-		s.recordActivity(w, r, networkJobKind, target, "", userError(err), nil, true)
+		s.recordActivity(w, r, networkJobKind, network+": connect", "", "Choose a container to connect.", nil, true)
 	} else {
-		s.log.Info("network connected", "network", network, "container", container, "user", user)
-		s.recordActivity(w, r, networkJobKind, target, fmt.Sprintf("Connected %s to network %s.", container, network), "", nil, true)
+		act := s.beginActivity(r, networkJobKind, target)
+		if err := s.rt.ConnectNetwork(r.Context(), network, container, opts); err != nil {
+			s.log.Warn("network connect failed", "network", network, "container", container, "user", user, "error", err)
+			act.finish(w, r, "", userError(err), nil, true)
+		} else {
+			s.log.Info("network connected", "network", network, "container", container, "user", user)
+			act.finish(w, r, fmt.Sprintf("Connected %s to network %s.", container, network), "", nil, true)
+		}
 	}
 	redirect(w, r, "/networks/"+url.PathEscape(network))
 }
@@ -367,13 +371,13 @@ func (s *Server) handleNetworkDisconnect(w http.ResponseWriter, r *http.Request)
 	network := r.PathValue("name")
 	container := r.PostFormValue("container")
 	user := sessionFrom(r).Username
-	target := network + ": disconnect " + container
+	act := s.beginActivity(r, networkJobKind, network+": disconnect "+container)
 	if err := s.rt.DisconnectNetwork(r.Context(), network, container); err != nil {
 		s.log.Warn("network disconnect failed", "network", network, "container", container, "user", user, "error", err)
-		s.recordActivity(w, r, networkJobKind, target, "", userError(err), nil, true)
+		act.finish(w, r, "", userError(err), nil, true)
 	} else {
 		s.log.Info("network disconnected", "network", network, "container", container, "user", user)
-		s.recordActivity(w, r, networkJobKind, target, fmt.Sprintf("Disconnected %s from network %s.", container, network), "", nil, true)
+		act.finish(w, r, fmt.Sprintf("Disconnected %s from network %s.", container, network), "", nil, true)
 	}
 	redirect(w, r, "/networks/"+url.PathEscape(network))
 }

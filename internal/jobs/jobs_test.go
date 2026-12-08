@@ -190,3 +190,44 @@ func TestFinishedSince(t *testing.T) {
 		t.Errorf("finished since last = %+v", got)
 	}
 }
+
+func TestBeginFinish(t *testing.T) {
+	m := NewManager(context.Background())
+	path := filepath.Join(t.TempDir(), "jobs.json")
+	if err := m.Persist(path, func(err error) { t.Error(err) }); err != nil {
+		t.Fatal(err)
+	}
+	before := m.LastSeq()
+	run := m.Begin("container", "restart web", "admin")
+	j := run.Job()
+	if j.Done() || j.DoneSeq() != 0 || !m.AnyRunning("container") {
+		t.Fatalf("begun job should run: %+v", j)
+	}
+	if m.LastSeq() != before+1 || j.Seq() != m.LastSeq() {
+		t.Fatalf("LastSeq = %d, job seq %d", m.LastSeq(), j.Seq())
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Fatal("a running job must not be saved")
+	}
+	run.Progress("stopping")
+	done := run.Finish("Container web restarted.", []string{"started"}, nil)
+	if done.Status != Succeeded || done.Msg != "Container web restarted." || done.DoneSeq() == 0 {
+		t.Fatalf("finished job: %+v", done)
+	}
+	if len(done.Lines) != 2 || done.Lines[0] != "stopping" || done.Lines[1] != "started" {
+		t.Fatalf("lines = %q", done.Lines)
+	}
+	if m.AnyRunning("container") {
+		t.Fatal("no job should run")
+	}
+	if again := run.Finish("", nil, errors.New("late")); again.Status != Succeeded || again.DoneSeq() != done.DoneSeq() {
+		t.Fatalf("second Finish changed the job: %+v", again)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("finished job not saved: %v", err)
+	}
+	failed := m.Begin("container", "stop web", "admin").Finish("ignored", nil, errors.New("boom"))
+	if failed.Status != Failed || failed.Error != "boom" || failed.Msg != "" {
+		t.Fatalf("failed job: %+v", failed)
+	}
+}

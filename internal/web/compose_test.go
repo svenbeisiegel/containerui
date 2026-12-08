@@ -141,7 +141,7 @@ func TestComposeCreate(t *testing.T) {
 		t.Errorf("calls = %v", e.rt.Calls)
 	}
 	body := e.do("GET", "/compose/blog", nil).Body.String() + e.activity()
-	for _, want := range []string{"Deploying project blog", "blog-web-1", "blog-db-1", "blog_dbdata", "succeeded", "Container blog-web-1  Started", "stored in ContainerUI"} {
+	for _, want := range []string{"blog up", "blog-web-1", "blog-db-1", "blog_dbdata", "succeeded", "Container blog-web-1  Started", "stored in ContainerUI"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("detail after create: missing %q", want)
 		}
@@ -183,7 +183,7 @@ func TestComposeActions(t *testing.T) {
 	e := newEnv(t)
 	e.login()
 	w := e.post("/compose/shop/stop", url.Values{"view": {"list"}}, htmx)
-	if w.Code != http.StatusOK || w.Header().Get("HX-Trigger") != "activity-recorded" || !strings.Contains(w.Body.String(), "Stopping project shop") {
+	if w.Code != http.StatusOK || w.Header().Get("HX-Trigger") != "activity-recorded" || strings.Contains(w.Body.String(), `class="flash`) {
 		t.Errorf("stop = %d %v\n%s", w.Code, w.Header(), w.Body.String())
 	}
 	e.jobs.Wait()
@@ -192,9 +192,10 @@ func TestComposeActions(t *testing.T) {
 	}
 	// Without a stored file the project is addressed by name only, and
 	// pulling (which needs the file) is refused.
+	// The refusal is a failed activity, which its toast shows.
 	w = e.post("/compose/shop/pull", url.Values{"view": {"list"}}, htmx)
-	if !strings.Contains(w.Body.String(), "pulling needs the compose file") {
-		t.Errorf("pull without file: %s", w.Body.String())
+	if a := e.activity(); !strings.Contains(w.Header().Get("HX-Trigger"), "activity-failed") || !strings.Contains(a, "pulling needs the compose file") || !strings.Contains(a, "shop pull") {
+		t.Errorf("pull without file: %v %s", w.Header(), a)
 	}
 
 	w = e.post("/compose/shop/down", url.Values{"view": {"detail"}, "volumes": {"true"}}, htmx)
@@ -235,8 +236,8 @@ func TestComposeStoredNotDeployed(t *testing.T) {
 		t.Errorf("stored project not listed: %s", body)
 	}
 	w := e.post("/compose/blog/up", url.Values{"view": {"list"}}, htmx)
-	if !strings.Contains(w.Body.String(), "Deploying project blog") {
-		t.Errorf("deploy: %s", w.Body.String())
+	if w.Header().Get("HX-Trigger") != "activity-recorded" || !strings.Contains(e.activity(), "blog up") {
+		t.Errorf("deploy: %v", w.Header())
 	}
 	e.jobs.Wait()
 	if !slices.Contains(e.rt.Calls, "compose up blog") {

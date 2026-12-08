@@ -62,8 +62,8 @@ func TestEditContainer(t *testing.T) {
 		t.Fatalf("recreated container = %+v", c)
 	}
 	page := e.do("GET", "/containers/web", nil).Body.String()
-	if !strings.Contains(page, "Recreating container web") || !strings.Contains(page, "succeeded") {
-		t.Error("detail page shows neither the flash nor the finished job")
+	if strings.Contains(page, `class="flash`) || !strings.Contains(page, "succeeded") {
+		t.Error("detail page shows a flash or not the finished job")
 	}
 	// The poll after the job finished reloads the page.
 	if w := e.do("GET", "/partials/containers/web/job?poll=1", nil, htmx); w.Header().Get("HX-Refresh") != "true" {
@@ -88,9 +88,8 @@ func TestEditComposeContainerRefused(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("edit = %d", w.Code)
 	}
-	page := e.do("GET", "/containers/shop-web-1", nil).Body.String()
-	if !strings.Contains(page, "compose project shop") {
-		t.Error("compose container: missing notice")
+	if a := e.activity(); !strings.Contains(a, "compose project shop") || !strings.Contains(a, `class="job failed"`) {
+		t.Errorf("compose container: missing failed activity: %s", a)
 	}
 	list := e.do("GET", "/partials/containers", nil, htmx).Body.String()
 	for _, item := range []string{"/edit\"", "/recreate\"", "/update\""} {
@@ -235,7 +234,7 @@ func TestImageUpdates(t *testing.T) {
 
 	// Only images the check found are accepted.
 	e.post("/containers/"+c.ID+"/update", url.Values{"image": {"alpine:latest"}}, htmx)
-	if !strings.Contains(e.do("GET", "/containers/web", nil).Body.String(), "no newer image alpine:latest is known") {
+	if !strings.Contains(e.activity(), "no newer image alpine:latest is known") {
 		t.Error("unknown image not refused")
 	}
 
@@ -273,11 +272,17 @@ func TestImageCheckUpdatesPull(t *testing.T) {
 		return out
 	}
 
-	e.post("/images/check-updates", nil, htmx)
+	// Without pull the check is an Image activity with its result.
+	if w := e.post("/images/check-updates", nil, htmx); w.Header().Get("HX-Trigger") != "activity-recorded" {
+		t.Errorf("check HX-Trigger = %q", w.Header().Get("HX-Trigger"))
+	}
 	sc.Wait()
 	e.jobs.Wait()
 	if p := pulls(); len(p) != 0 {
 		t.Fatalf("check without pull pulled %v", p)
+	}
+	if a := e.activity(); !strings.Contains(a, "check for updates") || !strings.Contains(a, `<span class="job-kind">Image</span>`) || !strings.Contains(a, "images have an update.") {
+		t.Errorf("check activity:\n%s", a)
 	}
 
 	w := e.post("/images/check-updates", url.Values{"pull": {"true"}}, htmx)
@@ -454,7 +459,7 @@ func TestContainerDetailDuringRecreate(t *testing.T) {
 }
 
 // Update and Recreate sent from the container list keep the list: htmx
-// gets the table with a flash, a plain post goes back to /containers.
+// gets the table and the toast tells, a plain post goes back to /containers.
 func TestRecreateFromListStays(t *testing.T) {
 	e, _, _ := newUpdateEnv(t)
 	list := e.do("GET", "/partials/containers", nil, htmx).Body.String()
@@ -472,7 +477,7 @@ func TestRecreateFromListStays(t *testing.T) {
 
 	w := e.post("/containers/c0ffee000001/update", url.Values{"image": {"nginx:1.28"}, "view": {"list"}}, htmx)
 	if w.Header().Get("HX-Redirect") != "" || w.Header().Get("HX-Trigger") != "activity-recorded" ||
-		!strings.Contains(w.Body.String(), `id="containers"`) || !strings.Contains(w.Body.String(), "Updating container web to nginx:1.28…") {
+		!strings.Contains(w.Body.String(), `id="containers"`) || strings.Contains(w.Body.String(), `class="flash`) {
 		t.Fatalf("update from list = %v\n%s", w.Header(), w.Body.String())
 	}
 	e.jobs.Wait()
@@ -481,13 +486,13 @@ func TestRecreateFromListStays(t *testing.T) {
 	}
 
 	w = e.post("/containers/"+e.container("web").ID+"/recreate", url.Values{"view": {"list"}}, htmx)
-	if w.Header().Get("HX-Redirect") != "" || !strings.Contains(w.Body.String(), "Recreating container web…") {
+	if w.Header().Get("HX-Redirect") != "" || !strings.Contains(e.activity(), `<span class="job-kind">Recreate</span>`) {
 		t.Errorf("recreate from list = %v\n%s", w.Header(), w.Body.String())
 	}
 	e.jobs.Wait()
-	// Refused: the error in the list, no trigger.
+	// Refused: a failed activity, which its toast shows.
 	w = e.post("/containers/nope/recreate", url.Values{"view": {"list"}}, htmx)
-	if w.Header().Get("HX-Trigger") != "" || !strings.Contains(w.Body.String(), `class="flash error"`) {
+	if !strings.Contains(w.Header().Get("HX-Trigger"), "activity-failed") || !strings.Contains(e.activity(), "recreate nope") {
 		t.Errorf("refused recreate from list = %v\n%s", w.Header(), w.Body.String())
 	}
 	// Without JavaScript, back to the list.

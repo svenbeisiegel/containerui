@@ -45,6 +45,7 @@ type Job struct {
 	Status   Status    `json:"status"`
 	Lines    []string  `json:"lines,omitempty"`
 	Error    string    `json:"error,omitempty"`
+	Msg      string    `json:"msg,omitempty"` // the result of a job that succeeded
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished"`
 
@@ -93,41 +94,99 @@ func newID() string {
 	return hex.EncodeToString(b)
 }
 
-func (m *Manager) Start(kind, target, owner string, fn Func) Job {
-	j := &Job{ID: newID(), Kind: kind, Target: target, Owner: owner, Status: Running, Started: time.Now()}
+// Run is a job that runs, from Begin until Finish: an operation the
+// caller performs itself, such as one that finishes within an HTTP
+// request, shown as running meanwhile.
+type Run struct {
+	m *Manager
+	j *Job
+}
 
+// Begin stores a running job for an operation the caller performs; it
+// ends with the Run's Finish. Until then the job counts as running.
+func (m *Manager) Begin(kind, target, owner string) *Run {
+	j := &Job{ID: newID(), Kind: kind, Target: target, Owner: owner, Status: Running, Started: time.Now()}
 	m.mu.Lock()
 	m.seq++
 	j.seq = m.seq
 	m.jobs[j.ID] = j
 	m.prune()
-	snapshot := j.copy()
 	m.mu.Unlock()
+	return &Run{m: m, j: j}
+}
 
+// Job returns a snapshot of the job.
+func (r *Run) Job() Job {
+	r.m.mu.Lock()
+	defer r.m.mu.Unlock()
+	return r.j.copy()
+}
+
+// SetTarget changes what the job acts on, e.g. to the ID of a container
+// that had no name until the job created it.
+func (r *Run) SetTarget(target string) {
+	r.m.mu.Lock()
+	defer r.m.mu.Unlock()
+	r.j.Target = target
+}
+
+// Progress adds an output line to the job.
+func (r *Run) Progress(line string) {
+	r.m.mu.Lock()
+	defer r.m.mu.Unlock()
+	r.j.Lines = append(r.j.Lines, line)
+	if len(r.j.Lines) > maxLines {
+		r.j.Lines = r.j.Lines[len(r.j.Lines)-maxLines:]
+	}
+}
+
+// Finish ends the job: it failed with err, or succeeded with the result
+// msg (may be empty) if err is nil. lines are added to its output. A
+// second Finish changes nothing.
+func (r *Run) Finish(msg string, lines []string, err error) Job {
+	return r.finish(msg, lines, err, false)
+}
+
+func (r *Run) finish(msg string, lines []string, err error, instant bool) Job {
+	m, j := r.m, r.j
+	m.mu.Lock()
+	if j.Done() {
+		c := j.copy()
+		m.mu.Unlock()
+		return c
+	}
+	j.Lines = append(j.Lines, lines...)
+	if len(j.Lines) > maxLines {
+		j.Lines = j.Lines[len(j.Lines)-maxLines:]
+	}
+	j.Finished = time.Now()
+	if instant {
+		j.Started = j.Finished
+	}
+	m.doneSeq++
+	j.done = m.doneSeq
+	if err != nil {
+		j.Status, j.Error = Failed, err.Error()
+	} else {
+		j.Status, j.Msg = Succeeded, msg
+	}
+	m.prune()
+	c := j.copy()
+	gen, done := m.changed()
+	m.mu.Unlock()
+	m.save(gen, done)
+	return c
+}
+
+// Start runs fn in the background as a job.
+func (m *Manager) Start(kind, target, owner string, fn Func) Job {
+	run := m.Begin(kind, target, owner)
+	snapshot := run.Job()
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
-		err := fn(m.ctx, func(line string) {
-			m.mu.Lock()
-			defer m.mu.Unlock()
-			j.Lines = append(j.Lines, line)
-			if len(j.Lines) > maxLines {
-				j.Lines = j.Lines[len(j.Lines)-maxLines:]
-			}
-		})
-		m.mu.Lock()
-		j.Finished = time.Now()
-		m.doneSeq++
-		j.done = m.doneSeq
-		if err != nil {
-			j.Status, j.Error = Failed, err.Error()
-		} else {
-			j.Status = Succeeded
-		}
-		m.prune()
-		gen, done := m.changed()
-		m.mu.Unlock()
-		m.save(gen, done)
+		err := fn(m.ctx, run.Progress)
+		run.Finish("", nil, err)
 	}()
 	return snapshot
 }
@@ -135,28 +194,14 @@ func (m *Manager) Start(kind, target, owner string, fn Func) Job {
 // Record stores an operation that already finished: it failed with err, or
 // succeeded if err is nil. lines are kept as its output.
 func (m *Manager) Record(kind, target, owner string, lines []string, err error) Job {
-	now := time.Now()
-	j := &Job{ID: newID(), Kind: kind, Target: target, Owner: owner, Status: Succeeded, Started: now, Finished: now}
-	if err != nil {
-		j.Status, j.Error = Failed, err.Error()
-	}
-	if len(lines) > maxLines {
-		lines = lines[len(lines)-maxLines:]
-	}
-	j.Lines = append([]string(nil), lines...)
+	return m.Begin(kind, target, owner).finish("", lines, err, true)
+}
 
+// LastSeq is the Seq of the job created last, 0 if there is none.
+func (m *Manager) LastSeq() uint64 {
 	m.mu.Lock()
-	m.seq++
-	j.seq = m.seq
-	m.doneSeq++
-	j.done = m.doneSeq
-	m.jobs[j.ID] = j
-	m.prune()
-	c := j.copy()
-	gen, done := m.changed()
-	m.mu.Unlock()
-	m.save(gen, done)
-	return c
+	defer m.mu.Unlock()
+	return m.seq
 }
 
 func (m *Manager) Get(id string) (Job, bool) {

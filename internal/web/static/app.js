@@ -211,8 +211,12 @@ document.addEventListener("change", function (e) {
     e.stopImmediatePropagation(); // only the menu closes
   }, true);
 
+  // A header menu closes too (Prune, Check for updates, Backup…): the
+  // action's toast in the bottom right tells how it goes. A form that shows
+  // its own progress (data-keep-open, e.g. an upload) keeps it open.
   document.addEventListener("submit", function (e) {
-    var menu = e.target.closest && e.target.closest("details.row-menu");
+    if (!e.target.closest || e.target.hasAttribute("data-keep-open")) return;
+    var menu = e.target.closest("details.row-menu, details.menu");
     if (menu) setTimeout(function () { menu.open = false; }, 0);
   });
 
@@ -495,21 +499,47 @@ document.addEventListener("change", function (e) {
   });
 })();
 
-// Toasts (partials.html "toast_stack"): an action of this user finished.
-// Each dismisses itself after 10 seconds, or at once with its close
-// button; the time stops while the pointer or the focus is on it.
+// Toasts (partials.html "toast_stack"): one per activity of this user, in
+// the bottom right. Each poll renders the running and recently finished
+// ones into the hidden inbox; they are merged into the stack by ID: a new
+// toast is added, a shown one is updated in place (running → succeeded or
+// failed). At most MAX are shown; a new one dismisses the oldest. A
+// finished toast dismisses itself after the time the server gives
+// (data-left, 15 seconds after the activity ended); the time stops while
+// the pointer or the focus is on it. A dismissed toast - closed, timed
+// out or pushed out - does not come back in this tab.
 (function () {
-  var LIFE = 10000;
+  var MAX = 3;
+  var KEY = "toasts-dismissed";
+  var stack = document.getElementById("toasts");
+  var inbox = document.getElementById("toast-inbox");
+  if (!stack || !inbox) return;
+
+  function dismissed() {
+    try { return JSON.parse(sessionStorage.getItem(KEY)) || []; } catch (_) { return []; }
+  }
+  function isDismissed(id) { return dismissed().indexOf(id) >= 0; }
+  function remember(id) {
+    var ids = dismissed();
+    if (ids.indexOf(id) >= 0) return;
+    ids.push(id);
+    try { sessionStorage.setItem(KEY, JSON.stringify(ids.slice(-100))); } catch (_) { /* storage full or off */ }
+  }
 
   function dismiss(t) {
+    remember(t.id);
+    if (t._stop) t._stop();
     if (!t.parentNode || t.classList.contains("leaving")) return;
     t.classList.add("leaving");
     setTimeout(function () { t.remove(); }, 200);
   }
 
+  // arm starts the countdown of a finished toast.
   function arm(t) {
-    t.setAttribute("data-armed", "");
-    var left = LIFE, started = 0, timer = null, hover = false, focus = false;
+    var left = parseInt(t.getAttribute("data-left"), 10);
+    if (t.getAttribute("data-status") === "running" || isNaN(left)) return;
+    left = Math.max(left, 1000);
+    var started = 0, timer = null, hover = t.matches(":hover"), focus = t.contains(document.activeElement);
     function run() {
       if (timer || hover || focus) return;
       started = Date.now();
@@ -521,22 +551,77 @@ document.addEventListener("change", function (e) {
       timer = null;
       left = Math.max(1000, left - (Date.now() - started));
     }
-    t.addEventListener("mouseenter", function () { hover = true; pause(); });
-    t.addEventListener("mouseleave", function () { hover = false; run(); });
-    t.addEventListener("focusin", function () { focus = true; pause(); });
-    t.addEventListener("focusout", function () { focus = false; run(); });
+    function enter() { hover = true; pause(); }
+    function leave() { hover = false; run(); }
+    function fin() { focus = true; pause(); }
+    function fout() { focus = false; run(); }
+    t.addEventListener("mouseenter", enter);
+    t.addEventListener("mouseleave", leave);
+    t.addEventListener("focusin", fin);
+    t.addEventListener("focusout", fout);
+    t._stop = function () {
+      clearTimeout(timer);
+      t.removeEventListener("mouseenter", enter);
+      t.removeEventListener("mouseleave", leave);
+      t.removeEventListener("focusin", fin);
+      t.removeEventListener("focusout", fout);
+    };
     run();
   }
 
-  document.body.addEventListener("htmx:afterSettle", function () {
-    document.querySelectorAll("[data-toast]:not([data-armed])").forEach(arm);
+  function shown() {
+    return Array.prototype.filter.call(stack.children, function (t) { return !t.classList.contains("leaving"); });
+  }
+
+  function merge() {
+    Array.prototype.slice.call(inbox.querySelectorAll("[data-toast]")).forEach(function (t) {
+      if (!t.id || isDismissed(t.id)) return;
+      var cur = document.getElementById(t.id);
+      if (cur && cur.parentNode === stack) {
+        if (cur.classList.contains("leaving")) return;
+        if (cur.getAttribute("data-status") === t.getAttribute("data-status") && cur.innerHTML === t.innerHTML) return;
+        if (cur.getAttribute("data-status") !== "running") return; // finished: its countdown runs
+        var had = cur.contains(document.activeElement);
+        if (cur._stop) cur._stop();
+        t.classList.add("updated");
+        stack.replaceChild(t, cur);
+        if (had) { var b = t.querySelector("[data-toast-close]"); if (b) b.focus(); }
+        arm(t);
+        return;
+      }
+      stack.appendChild(t);
+      arm(t);
+      var all = shown();
+      for (var i = 0; i < all.length - MAX; i++) dismiss(all[i]);
+    });
+    inbox.innerHTML = "";
+  }
+
+  document.body.addEventListener("htmx:afterSettle", function (e) {
+    if (e.detail.target === inbox) merge();
+  });
+
+  // An action shows its toast while it still runs: poll soon after it
+  // was sent (htmx, or a form such as the backup download), not only at
+  // the next interval.
+  var soon = null;
+  function pollSoon() {
+    if (soon) return;
+    soon = setTimeout(function () { soon = null; htmx.trigger(inbox, "toast-poll"); }, 500);
+  }
+  document.body.addEventListener("htmx:beforeRequest", function (e) {
+    var cfg = e.detail.requestConfig;
+    if (cfg && String(cfg.verb).toLowerCase() === "post") pollSoon();
+  });
+  document.addEventListener("submit", function (e) {
+    if (String(e.target.method).toLowerCase() === "post") pollSoon();
   });
 
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-toast-close]");
     if (b) {
       var t = b.closest("[data-toast]");
-      if (t) t.remove();
+      if (t) dismiss(t);
     }
   });
 })();

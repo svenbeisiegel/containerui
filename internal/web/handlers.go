@@ -121,13 +121,12 @@ type containersView struct {
 	// Updates lists the newer images a container can be updated to, by ID.
 	Updates map[string][]updates.Candidate
 	Err     string
-	Flash   *flash
 	Caps    runtime.Capabilities
 	CSRF    string
 }
 
-func (s *Server) loadContainers(r *http.Request, f *flash) containersView {
-	v := containersView{Flash: f, Caps: s.caps(), CSRF: sessionFrom(r).CSRF}
+func (s *Server) loadContainers(r *http.Request) containersView {
+	v := containersView{Caps: s.caps(), CSRF: sessionFrom(r).CSRF}
 	cs, err := s.rt.ListContainers(r.Context(), runtime.ListContainersOpts{All: true})
 	if err != nil {
 		v.Err = userError(err)
@@ -145,11 +144,11 @@ func (s *Server) loadContainers(r *http.Request, f *flash) containersView {
 }
 
 func (s *Server) handleContainers(w http.ResponseWriter, r *http.Request) {
-	s.render(w, "containers", s.newPage(r, "Containers", "containers", s.loadContainers(r, nil)))
+	s.render(w, "containers", s.newPage(r, "Containers", "containers", s.loadContainers(r)))
 }
 
 func (s *Server) handleContainersPartial(w http.ResponseWriter, r *http.Request) {
-	s.renderPartial(w, "containers_table", s.loadContainers(r, nil))
+	s.renderPartial(w, "containers_table", s.loadContainers(r))
 }
 
 type containerDetailView struct {
@@ -241,6 +240,15 @@ func (s *Server) handleContainerAction(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = shortID(id)
 	}
+	switch action {
+	case "start", "stop", "restart", "delete":
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	// Recorded under Events → Activity; a toast shows it running and then
+	// how it ended.
+	act := s.beginActivity(r, containerJobKind, action+" "+name)
 	ctx := r.Context()
 	var err error
 	var done string
@@ -257,29 +265,18 @@ func (s *Server) handleContainerAction(w http.ResponseWriter, r *http.Request) {
 		}
 	case "delete":
 		err, done = s.rt.RemoveContainer(ctx, id, r.PostFormValue("force") == "true"), "deleted"
-	default:
-		http.NotFound(w, r)
-		return
 	}
-	var f *flash
-	if err != nil {
-		s.log.Warn("container action failed", "action", action, "id", id, "user", sessionFrom(r).Username, "error", err)
-		f = errFlash(err)
-	} else {
-		s.log.Info("container action", "action", action, "id", id, "user", sessionFrom(r).Username)
-		f = okFlash("Container %s %s.", name, done)
-	}
-	// Recorded under Events → Activity; the flash and a toast answer.
 	redirecting := !isHTMX(r) || r.PostFormValue("view") == "detail"
 	if err != nil {
-		s.recordActivity(w, r, containerJobKind, action+" "+name, "", f.Msg, nil, redirecting)
+		s.log.Warn("container action failed", "action", action, "id", id, "user", sessionFrom(r).Username, "error", err)
+		act.finish(w, r, "", userError(err), nil, redirecting)
 	} else {
-		s.recordActivity(w, r, containerJobKind, action+" "+name, f.Msg, "", nil, redirecting)
+		s.log.Info("container action", "action", action, "id", id, "user", sessionFrom(r).Username)
+		act.finish(w, r, fmt.Sprintf("Container %s %s.", name, done), "", nil, redirecting)
 	}
 
 	// Detail page and non-JS clients get a redirect; the list gets a fresh table.
 	if redirecting {
-		sessionFrom(r).SetFlash(f.Msg)
 		to := "/containers"
 		if r.PostFormValue("view") == "detail" && (action != "delete" || err != nil) {
 			to = "/containers/" + id
@@ -291,7 +288,7 @@ func (s *Server) handleContainerAction(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, to)
 		return
 	}
-	s.renderPartial(w, "containers_table", s.loadContainers(r, f))
+	s.renderPartial(w, "containers_table", s.loadContainers(r))
 }
 
 type containerForm struct {
@@ -410,7 +407,6 @@ func parseContainerForm(r *http.Request) containerForm {
 func (s *Server) handleContainerCreate(w http.ResponseWriter, r *http.Request) {
 	f := parseContainerForm(r)
 	opts, err := f.toOpts()
-	attempted := err == nil // the form parsed and reached the runtime
 	// "Create and attach": create stopped; the attach page starts the
 	// container attached so its first output is not missed.
 	attach := r.PostFormValue("attach") == "1" && s.caps().Attach
@@ -419,48 +415,43 @@ func (s *Server) handleContainerCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		s.setPullLabel(&opts, opts.Pull)
+		target := opts.Name
+		if target == "" {
+			target = opts.Image
+		}
+		act := s.beginActivity(r, containerJobKind, "create "+target)
 		var id string
 		id, err = s.rt.CreateContainer(r.Context(), opts)
+		name := opts.Name
+		if name == "" && id != "" {
+			name = shortID(id)
+			act.retarget("create " + name)
+		}
 		if err == nil {
 			s.log.Info("container created", "id", id, "image", opts.Image, "user", sessionFrom(r).Username)
-			name := opts.Name
-			if name == "" {
-				name = shortID(id)
-			}
 			msg := fmt.Sprintf("Container %s created.", name)
 			if opts.Start {
 				msg = fmt.Sprintf("Container %s created and started.", name)
 			}
-			s.recordActivity(w, r, containerJobKind, "create "+name, msg, "", nil, true)
+			act.finish(w, r, msg, "", nil, true)
 			if attach {
 				http.Redirect(w, r, "/containers/"+id+"/attach?start=1", http.StatusSeeOther)
 				return
 			}
-			sessionFrom(r).SetFlash(msg)
 			http.Redirect(w, r, "/containers", http.StatusSeeOther)
 			return
 		}
 		if id != "" {
 			// Created, but starting failed.
-			name := opts.Name
-			if name == "" {
-				name = shortID(id)
-			}
-			s.recordActivity(w, r, containerJobKind, "create "+name, "", "Created, but not started: "+userError(err), nil, true)
-			sessionFrom(r).SetFlash(userError(err))
+			act.finish(w, r, "", "Created, but not started: "+userError(err), nil, true)
 			http.Redirect(w, r, "/containers/"+id, http.StatusSeeOther)
 			return
 		}
+		act.finish(w, r, "", userError(err), nil, true)
 	}
+	// A form that does not parse is answered on the form alone; one the
+	// runtime refused is also an activity (above).
 	s.log.Warn("container create failed", "image", f.Image, "user", sessionFrom(r).Username, "error", err)
-	if attempted {
-		// A form that does not parse is answered on the form alone.
-		target := opts.Name
-		if target == "" {
-			target = opts.Image
-		}
-		s.recordActivity(w, r, containerJobKind, "create "+target, "", userError(err), nil, true)
-	}
 	w.WriteHeader(http.StatusUnprocessableEntity)
 	s.render(w, "container_new", s.newPage(r, "Create container", "containers", s.newContainerView(r.Context(), f, userError(err))))
 }
@@ -678,7 +669,6 @@ type imagesView struct {
 	UpdateCount int
 	Scan        *updates.State
 	Err         string
-	Flash       *flash
 	Caps        runtime.Capabilities
 	CSRF        string
 	// Partial: rendered as an htmx partial, so it also updates the update
@@ -696,8 +686,8 @@ type imagePullView struct {
 	Err string
 }
 
-func (s *Server) loadImages(r *http.Request, f *flash) imagesView {
-	v := imagesView{Flash: f, Caps: s.caps(), CSRF: sessionFrom(r).CSRF}
+func (s *Server) loadImages(r *http.Request) imagesView {
+	v := imagesView{Caps: s.caps(), CSRF: sessionFrom(r).CSRF}
 	imgs, err := s.rt.ListImages(r.Context())
 	if err != nil {
 		v.Err = userError(err)
@@ -753,59 +743,78 @@ func markImageUse(imgs []runtime.Image, cs []runtime.Container) {
 	}
 }
 
-// handleImageCheckUpdates starts checking all local images right away.
-// With pull set, a job runs the check and then pulls every update found
-// (see pullUpdates).
+// handleImageCheckUpdates starts checking all local images right away, as
+// a job shown in the Activity tab and as a toast. With pull set, the job
+// then pulls every update found (see pullUpdates). The automatic checks
+// of the scanner are not recorded.
 func (s *Server) handleImageCheckUpdates(w http.ResponseWriter, r *http.Request) {
-	var f *flash
 	user := sessionFrom(r).Username
 	pull := r.PostFormValue("pull") == "true" && s.caps().Pull
+	kind, target := imageJobKind, "check for updates"
+	if pull {
+		kind, target = pullJobKind, "check for updates and pull"
+	}
+	var errMsg string
+	var run func(context.Context) error
 	switch {
 	case s.updates == nil:
-		f = errFlash(runtime.ErrUnsupported)
-	case pull:
-		run, ok := s.updates.BeginCheck()
-		if !ok {
-			f = &flash{Error: true, Msg: "An update check is already running."}
-			break
+		errMsg = userError(runtime.ErrUnsupported)
+	default:
+		var ok bool
+		if run, ok = s.updates.BeginCheck(); !ok {
+			errMsg = "An update check is already running."
 		}
-		s.log.Info("image update check started", "user", user, "pull", true)
-		s.jobs.Start(pullJobKind, "check for updates and pull", user, func(ctx context.Context, progress func(string)) error {
+	}
+	if errMsg != "" {
+		s.recordActivity(w, r, kind, target, "", errMsg, nil, !isHTMX(r))
+	} else {
+		s.log.Info("image update check started", "user", user, "pull", pull)
+		s.jobs.Start(kind, target, user, func(ctx context.Context, progress func(string)) error {
 			progress("Checking all local images for updates…")
 			if err := run(ctx); err != nil {
 				return fmt.Errorf("update check failed: %s", userError(err))
 			}
-			return s.pullUpdates(ctx, user, progress)
+			if pull {
+				return s.pullUpdates(ctx, user, progress)
+			}
+			progress(updatesFound(len(s.updates.Updates())))
+			return nil
 		})
 		activityChanged(w, r)
-	case s.updates.CheckNow():
-		s.log.Info("image update check started", "user", user)
 	}
 	if !isHTMX(r) {
-		if f != nil {
-			sessionFrom(r).SetFlash(f.Msg)
-		}
 		http.Redirect(w, r, "/images", http.StatusSeeOther)
 		return
 	}
-	s.renderImagesTable(w, r, f)
+	s.renderImagesTable(w, r)
+}
+
+// updatesFound is the result line of an update check.
+func updatesFound(n int) string {
+	switch n {
+	case 0:
+		return "All images are up to date."
+	case 1:
+		return "1 image has an update."
+	}
+	return fmt.Sprintf("%d images have an update.", n)
 }
 
 func (s *Server) handleImages(w http.ResponseWriter, r *http.Request) {
-	data := imagesPage{Images: s.loadImages(r, nil)}
+	data := imagesPage{Images: s.loadImages(r)}
 	s.render(w, "images", s.newPage(r, "Images", "images", data))
 }
 
 // renderImagesTable answers htmx with the images table and the update
 // check state of the page head.
-func (s *Server) renderImagesTable(w http.ResponseWriter, r *http.Request, f *flash) {
-	v := s.loadImages(r, f)
+func (s *Server) renderImagesTable(w http.ResponseWriter, r *http.Request) {
+	v := s.loadImages(r)
 	v.Partial = true
 	s.renderPartial(w, "images_table", v)
 }
 
 func (s *Server) handleImagesPartial(w http.ResponseWriter, r *http.Request) {
-	s.renderImagesTable(w, r, nil)
+	s.renderImagesTable(w, r)
 }
 
 func (s *Server) renderPullPage(w http.ResponseWriter, r *http.Request, ref, errMsg string) {
@@ -838,13 +847,13 @@ func (s *Server) handleImagePull(w http.ResponseWriter, r *http.Request) {
 		return s.pullImage(ctx, ref, user, progress)
 	})
 	if isHTMX(r) {
-		// The update buttons in the image table: the pull runs, the toast
-		// tells when it is done.
+		// The update buttons in the image table: the pull runs, its toast
+		// shows it running and then how it ended.
 		activityChanged(w, r)
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	sessionFrom(r).SetFlash(fmt.Sprintf("Pulling %s… You get a notice when it is done; follow it under Events → Activity.", ref))
+	// The images page shows the pull's toast when it loads.
 	http.Redirect(w, r, "/images", http.StatusSeeOther)
 }
 
@@ -905,27 +914,28 @@ func (s *Server) pullUpdates(ctx context.Context, user string, progress func(str
 	return nil
 }
 
-// imageResult records an image action in the Activity tab and answers
-// with a fresh table (htmx) or a redirect to the list.
-func (s *Server) imageResult(w http.ResponseWriter, r *http.Request, target, msg, errMsg string, out []string) {
-	s.recordActivity(w, r, imageJobKind, target, msg, errMsg, out, !isHTMX(r))
+// imageResult ends an image action (Activity tab, toast) and answers with
+// a fresh table (htmx) or a redirect to the list.
+func (s *Server) imageResult(w http.ResponseWriter, r *http.Request, act *activity, msg, errMsg string, out []string) {
+	act.finish(w, r, msg, errMsg, out, !isHTMX(r))
 	if !isHTMX(r) {
 		http.Redirect(w, r, "/images", http.StatusSeeOther)
 		return
 	}
-	s.renderImagesTable(w, r, nil)
+	s.renderImagesTable(w, r)
 }
 
 // imageDetailResult answers an action sent from an image's detail page:
-// record it and go to the page to, where the flash shows the outcome.
-func (s *Server) imageDetailResult(w http.ResponseWriter, r *http.Request, target, msg, errMsg, to string) {
-	s.recordActivity(w, r, imageJobKind, target, msg, errMsg, nil, true)
+// end it and go to the page to; the toast shows the outcome.
+func (s *Server) imageDetailResult(w http.ResponseWriter, r *http.Request, act *activity, msg, errMsg, to string) {
+	act.finish(w, r, msg, errMsg, nil, true)
 	redirect(w, r, to)
 }
 
 func (s *Server) handleImageTag(w http.ResponseWriter, r *http.Request) {
 	source := r.PostFormValue("source")
 	target := strings.TrimSpace(r.PostFormValue("target"))
+	act := s.beginActivity(r, imageJobKind, "tag "+source+" → "+target)
 	var err error
 	if !s.caps().Tag {
 		err = runtime.ErrUnsupported
@@ -935,23 +945,24 @@ func (s *Server) handleImageTag(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Warn("image tag failed", "source", source, "target", target, "error", err)
 		if r.PostFormValue("view") == "detail" {
-			s.imageDetailResult(w, r, "tag "+source+" → "+target, "", userError(err), imageDetailURL(source))
+			s.imageDetailResult(w, r, act, "", userError(err), imageDetailURL(source))
 			return
 		}
-		s.imageResult(w, r, "tag "+source+" → "+target, "", userError(err), nil)
+		s.imageResult(w, r, act, "", userError(err), nil)
 		return
 	}
 	s.log.Info("image tagged", "source", source, "target", target, "user", sessionFrom(r).Username)
 	if r.PostFormValue("view") == "detail" {
-		s.imageDetailResult(w, r, "tag "+source+" → "+target, fmt.Sprintf("Tagged %s as %s.", source, target), "", imageDetailURL(source))
+		s.imageDetailResult(w, r, act, fmt.Sprintf("Tagged %s as %s.", source, target), "", imageDetailURL(source))
 		return
 	}
-	s.imageResult(w, r, "tag "+source+" → "+target, fmt.Sprintf("Tagged %s as %s.", source, target), "", nil)
+	s.imageResult(w, r, act, fmt.Sprintf("Tagged %s as %s.", source, target), "", nil)
 }
 
 func (s *Server) handleImageDelete(w http.ResponseWriter, r *http.Request) {
 	ref := r.PostFormValue("ref")
 	force := r.PostFormValue("force") == "true"
+	act := s.beginActivity(r, imageJobKind, "delete "+ref)
 	if err := s.rt.RemoveImage(r.Context(), ref, force); err != nil {
 		s.log.Warn("image delete failed", "ref", ref, "error", err)
 		msg := userError(err)
@@ -959,10 +970,10 @@ func (s *Server) handleImageDelete(w http.ResponseWriter, r *http.Request) {
 			msg += " The image is used by a container; delete the container first, or refresh the list and delete again to remove it anyway."
 		}
 		if r.PostFormValue("view") == "detail" {
-			s.imageDetailResult(w, r, "delete "+ref, "", msg, imageDetailURL(ref))
+			s.imageDetailResult(w, r, act, "", msg, imageDetailURL(ref))
 			return
 		}
-		s.imageResult(w, r, "delete "+ref, "", msg, nil)
+		s.imageResult(w, r, act, "", msg, nil)
 		return
 	}
 	s.log.Info("image deleted", "ref", ref, "force", force, "user", sessionFrom(r).Username)
@@ -970,24 +981,24 @@ func (s *Server) handleImageDelete(w http.ResponseWriter, r *http.Request) {
 		s.updates.Refresh(r.Context(), ref)
 	}
 	if r.PostFormValue("view") == "detail" {
-		s.imageDetailResult(w, r, "delete "+ref, fmt.Sprintf("Deleted image %s.", ref), "", "/images")
+		s.imageDetailResult(w, r, act, fmt.Sprintf("Deleted image %s.", ref), "", "/images")
 		return
 	}
-	s.imageResult(w, r, "delete "+ref, fmt.Sprintf("Deleted image %s.", ref), "", nil)
+	s.imageResult(w, r, act, fmt.Sprintf("Deleted image %s.", ref), "", nil)
 }
 
 // handleImagePrune removes every image no container uses
 // (image prune --all).
 func (s *Server) handleImagePrune(w http.ResponseWriter, r *http.Request) {
-	const target = "prune --all"
+	act := s.beginActivity(r, imageJobKind, "prune --all")
 	out, err := s.rt.PruneImages(r.Context())
 	if err != nil {
 		s.log.Warn("image prune failed", "error", err)
-		s.imageResult(w, r, target, "", userError(err), nil)
+		s.imageResult(w, r, act, "", userError(err), nil)
 		return
 	}
 	s.log.Info("images pruned", "user", sessionFrom(r).Username)
-	s.imageResult(w, r, target, "Pruned unused images.", "", lines(out))
+	s.imageResult(w, r, act, "Pruned unused images.", "", lines(out))
 }
 
 // ---- volumes ----
@@ -1001,7 +1012,6 @@ type volumeRow struct {
 type volumesView struct {
 	Volumes []volumeRow
 	Err     string
-	Flash   *flash
 	CSRF    string
 	Backup  bool // volumes can be selected for a backup
 	Files   bool // the file browser is available
@@ -1097,8 +1107,8 @@ func (s *Server) volumeUsage(ctx context.Context) (users map[string][]string, ru
 	return users, running
 }
 
-func (s *Server) loadVolumes(r *http.Request, f *flash) volumesView {
-	v := volumesView{Flash: f, CSRF: sessionFrom(r).CSRF, Backup: s.caps().VolumeBackup, Files: s.caps().VolumeFiles}
+func (s *Server) loadVolumes(r *http.Request) volumesView {
+	v := volumesView{CSRF: sessionFrom(r).CSRF, Backup: s.caps().VolumeBackup, Files: s.caps().VolumeFiles}
 	vols, err := s.rt.ListVolumes(r.Context())
 	if err != nil {
 		v.Err = userError(err)
@@ -1115,7 +1125,7 @@ func (s *Server) handleVolumes(w http.ResponseWriter, r *http.Request) {
 	if !s.volumesSupported(w, r) {
 		return
 	}
-	data := volumesPage{Volumes: s.loadVolumes(r, nil), PruneAnonymous: s.caps().PruneAnonymous,
+	data := volumesPage{Volumes: s.loadVolumes(r), PruneAnonymous: s.caps().PruneAnonymous,
 		Restore: s.caps().VolumeBackup && s.uploads != nil}
 	s.render(w, "volumes", s.newPage(r, "Volumes", "volumes", data))
 }
@@ -1133,7 +1143,7 @@ func (s *Server) handleVolumeNew(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleVolumesPartial(w http.ResponseWriter, r *http.Request) {
 	if s.volumesSupported(w, r) {
-		s.renderPartial(w, "volumes_table", s.loadVolumes(r, nil))
+		s.renderPartial(w, "volumes_table", s.loadVolumes(r))
 	}
 }
 
@@ -1143,7 +1153,7 @@ func (s *Server) handleVolumeDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	name := r.PathValue("name")
 	v := volumeDetailView{Name: name, CSRF: sessionFrom(r).CSRF, Backup: s.caps().VolumeBackup, Files: s.caps().VolumeFiles}
-	for _, row := range s.loadVolumes(r, nil).Volumes {
+	for _, row := range s.loadVolumes(r).Volumes {
 		if row.Name == name {
 			v.Volume = &row
 		}
@@ -1202,13 +1212,13 @@ func (s *Server) handleVolumeCreate(w http.ResponseWriter, r *http.Request) {
 
 // volumeResult records a volume action in the Activity tab and answers
 // with a fresh table (htmx) or a redirect to the list.
-func (s *Server) volumeResult(w http.ResponseWriter, r *http.Request, target, msg, errMsg string, out []string) {
-	s.recordActivity(w, r, volumeJobKind, target, msg, errMsg, out, !isHTMX(r))
+func (s *Server) volumeResult(w http.ResponseWriter, r *http.Request, act *activity, msg, errMsg string, out []string) {
+	act.finish(w, r, msg, errMsg, out, !isHTMX(r))
 	if !isHTMX(r) {
 		http.Redirect(w, r, "/volumes", http.StatusSeeOther)
 		return
 	}
-	s.renderPartial(w, "volumes_table", s.loadVolumes(r, nil))
+	s.renderPartial(w, "volumes_table", s.loadVolumes(r))
 }
 
 func (s *Server) handleVolumeDelete(w http.ResponseWriter, r *http.Request) {
@@ -1216,6 +1226,7 @@ func (s *Server) handleVolumeDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PostFormValue("name")
+	act := s.beginActivity(r, volumeJobKind, "delete "+name)
 	err := s.rt.RemoveVolume(r.Context(), name, false)
 	var msg, errMsg string
 	if err != nil {
@@ -1230,7 +1241,7 @@ func (s *Server) handleVolumeDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.PostFormValue("view") == "detail" {
 		// Back to the detail page on failure, to the list once it is gone.
-		s.recordActivity(w, r, volumeJobKind, "delete "+name, msg, errMsg, nil, true)
+		act.finish(w, r, msg, errMsg, nil, true)
 		to := "/volumes"
 		if err != nil {
 			to = "/volumes/" + url.PathEscape(name)
@@ -1238,7 +1249,7 @@ func (s *Server) handleVolumeDelete(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, to)
 		return
 	}
-	s.volumeResult(w, r, "delete "+name, msg, errMsg, nil)
+	s.volumeResult(w, r, act, msg, errMsg, nil)
 }
 
 func (s *Server) handleVolumePrune(w http.ResponseWriter, r *http.Request) {
@@ -1250,12 +1261,13 @@ func (s *Server) handleVolumePrune(w http.ResponseWriter, r *http.Request) {
 	if all && s.caps().PruneAnonymous {
 		target += " --all"
 	}
+	act := s.beginActivity(r, volumeJobKind, target)
 	out, err := s.rt.PruneVolumes(r.Context(), all)
 	if err != nil {
 		s.log.Warn("volume prune failed", "all", all, "error", err)
-		s.volumeResult(w, r, target, "", userError(err), nil)
+		s.volumeResult(w, r, act, "", userError(err), nil)
 		return
 	}
 	s.log.Info("volumes pruned", "all", all, "user", sessionFrom(r).Username)
-	s.volumeResult(w, r, target, "Pruned unused volumes.", "", lines(out))
+	s.volumeResult(w, r, act, "Pruned unused volumes.", "", lines(out))
 }

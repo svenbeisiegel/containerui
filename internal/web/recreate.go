@@ -154,7 +154,7 @@ func (s *Server) handleContainerEdit(w http.ResponseWriter, r *http.Request) {
 		err = managedError(src)
 	}
 	if err != nil {
-		sessionFrom(r).SetFlash(userError(err))
+		s.recordActivity(w, r, containerJobKind, "edit "+id, "", userError(err), nil, true)
 		http.Redirect(w, r, "/containers", http.StatusSeeOther)
 		return
 	}
@@ -170,7 +170,7 @@ func (s *Server) handleContainerEditSave(w http.ResponseWriter, r *http.Request)
 		err = managedError(src)
 	}
 	if err != nil {
-		sessionFrom(r).SetFlash(userError(err))
+		s.recordActivity(w, r, containerJobKind, "edit "+id, "", userError(err), nil, true)
 		http.Redirect(w, r, "/containers", http.StatusSeeOther)
 		return
 	}
@@ -180,7 +180,6 @@ func (s *Server) handleContainerEditSave(w http.ResponseWriter, r *http.Request)
 		s.setPullLabel(&opts, opts.Pull)
 		var target string
 		if target, err = s.startRecreate(r, src, opts, "edit"); err == nil {
-			sessionFrom(r).SetFlash(fmt.Sprintf("Recreating container %s…", target))
 			http.Redirect(w, r, "/containers/"+target, http.StatusSeeOther)
 			return
 		}
@@ -215,7 +214,7 @@ func (s *Server) handleContainerUpdate(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	var to, msg string
+	var to string
 	if err == nil {
 		opts := src.Opts
 		// The container keeps its pull policy; this update only pulls
@@ -227,10 +226,19 @@ func (s *Server) handleContainerUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 		var target string
 		if target, err = s.startRecreate(r, src, opts, "update"); err == nil {
-			msg, to = fmt.Sprintf("Updating container %s to %s…", src.Name, image), "/containers/"+target
+			to = "/containers/" + target
 		}
 	}
-	s.recreateAnswer(w, r, to, msg, err)
+	s.recreateAnswer(w, r, "update "+containerLabel(src, id), to, err)
+}
+
+// containerLabel names the container src for the Activity tab, or by
+// what the request gave if it could not be read.
+func containerLabel(src runtime.RecreateSource, id string) string {
+	if src.Name != "" {
+		return src.Name
+	}
+	return id
 }
 
 // ---- recreate ----
@@ -245,43 +253,44 @@ func (s *Server) handleContainerRecreate(w http.ResponseWriter, r *http.Request)
 	if err == nil {
 		err = managedError(src)
 	}
-	var to, msg string
+	var to string
 	if err == nil {
 		opts := src.Opts
 		opts.Start = src.Running
 		s.setPullLabel(&opts, opts.Pull)
 		var target string
 		if target, err = s.startRecreate(r, src, opts, "recreate"); err == nil {
-			msg, to = fmt.Sprintf("Recreating container %s…", src.Name), "/containers/"+target
+			to = "/containers/" + target
 		}
 	}
 	if err != nil {
 		s.log.Warn("container recreate refused", "id", id, "user", sessionFrom(r).Username, "error", err)
 	}
-	s.recreateAnswer(w, r, to, msg, err)
+	s.recreateAnswer(w, r, "recreate "+containerLabel(src, id), to, err)
 }
 
-// recreateAnswer answers an update or recreate that started (msg, the
-// container page to) or was refused (err). Sent from the container list
-// (view=list) it stays there: htmx gets the list again, and a toast tells
-// when the job is done. Otherwise it goes to the container page, or to
-// the list when refused.
-func (s *Server) recreateAnswer(w http.ResponseWriter, r *http.Request, to, msg string, err error) {
-	f := &flash{Msg: msg}
+// recreateAnswer answers an update or recreate that started (the
+// container page to) or was refused (err, recorded as a failed activity
+// named what). Its toast shows the job running and then how it ended.
+// Sent from the container list (view=list) it stays there: htmx gets the
+// list again. Otherwise it goes to the container page, or to the list
+// when refused.
+func (s *Server) recreateAnswer(w http.ResponseWriter, r *http.Request, what, to string, err error) {
+	list := r.PostFormValue("view") == "list"
+	redirecting := !list || !isHTMX(r)
 	if err != nil {
-		f, to = errFlash(err), "/containers"
-	}
-	if r.PostFormValue("view") == "list" {
+		s.recordActivity(w, r, jobRecreate, what, "", userError(err), nil, redirecting)
 		to = "/containers"
-		if isHTMX(r) {
-			if err == nil {
-				activityChanged(w, r)
-			}
-			s.renderPartial(w, "containers_table", s.loadContainers(r, f))
-			return
-		}
+	} else if !redirecting {
+		activityChanged(w, r)
 	}
-	sessionFrom(r).SetFlash(f.Msg)
+	if list {
+		to = "/containers"
+	}
+	if !redirecting {
+		s.renderPartial(w, "containers_table", s.loadContainers(r))
+		return
+	}
 	redirect(w, r, to)
 }
 

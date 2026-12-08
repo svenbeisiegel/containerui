@@ -692,8 +692,8 @@ ul.kv { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; ove
 .tabs a:hover { color: var(--text); text-decoration: none; }
 .tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
 
-/* Toasts (partials.html "toast_stack"): bottom right, newest at the
-   bottom; app.js dismisses them. */
+/* Toasts (partials.html "toast_stack"): bottom right, at most three,
+   newest at the bottom; app.js updates and dismisses them. */
 .toasts {
   position: fixed; right: 1rem; bottom: 1rem; z-index: 30;
   display: flex; flex-direction: column; gap: .5rem;
@@ -706,6 +706,7 @@ ul.kv { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; ove
   display: grid; gap: .25rem;
 }
 .toast.failed { border-left-color: var(--bad); }
+.toast.running { border-left-color: var(--warn-bg); }
 .toast-head { display: flex; align-items: center; gap: .5rem; }
 .toast-close { margin-left: auto; font-size: 1.2rem; line-height: 1; padding: 0 .45rem; min-height: 0; border: 0; background: none; color: var(--muted); }
 .toast-close:hover { color: var(--text); }
@@ -714,6 +715,7 @@ ul.kv { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; ove
 .toast.leaving { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .toast { animation: toast-in .2s ease-out; transition: opacity .2s; }
+  .toast.updated { animation: none; }
 }
 @keyframes toast-in { from { opacity: 0; transform: translateY(.5rem); } }
 

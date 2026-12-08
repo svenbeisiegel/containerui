@@ -109,7 +109,7 @@ func TestNetworkDeleteAndPrune(t *testing.T) {
 	e.login()
 	// In use: the conflict hint, and the network stays.
 	w := e.post("/networks/delete", url.Values{"name": {"shop_default"}}, htmx)
-	if w.Header().Get("HX-Trigger") != "activity-recorded" || !strings.Contains(e.activity(), "disconnect them first") {
+	if !strings.Contains(w.Header().Get("HX-Trigger"), "activity-recorded") || !strings.Contains(w.Header().Get("HX-Trigger"), "activity-failed") || !strings.Contains(e.activity(), "disconnect them first") {
 		t.Errorf("delete in use: %v %s", w.Header(), e.activity())
 	}
 	w = e.post("/networks/delete", url.Values{"name": {"backend"}, "view": {"detail"}}, htmx)

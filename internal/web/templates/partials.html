@@ -276,7 +276,6 @@
 
 {{define "containers_table"}}
 <section id="containers" class="panel" hx-get="/partials/containers" hx-trigger="every 5s" hx-swap="outerHTML">
-  {{template "flash" .Flash}}
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
     <thead><tr><th>Name</th><th class="wide-only">Image</th><th>State</th><th class="wide-only">Ports</th><th class="wide-only">Created</th><th class="wide-only">Up</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
@@ -338,7 +337,6 @@
 
 {{define "images_table"}}
 <section id="images" class="panel" hx-get="/partials/images" hx-trigger="images-changed from:body{{if and .Scan .Scan.Scanning}}, every 2s{{end}}" hx-swap="outerHTML">
-  {{template "flash" .Flash}}
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
     <thead><tr><th><span class="wide-only">Repository</span><span class="narrow-only">Image</span></th><th>Tag</th><th class="wide-only">ID</th><th class="wide-only">Size</th><th class="wide-only">Created</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
@@ -464,18 +462,21 @@
 {{define "activity_running"}}<span id="activity-running" class="nav-count"{{if .OOB}} hx-swap-oob="true"{{end}}>{{if .Running}}<span class="status-dot running nav-dot" title="An action is running"></span><span class="sr-only">(an action is running)</span>{{end}}</span>{{end}}
 
 {{/* toast_stack: the toasts in the bottom right of every page (layout) and
-     their poll, which appends the toasts of the user's activity entries
-     that finished (toastsView); app.js dismisses them after 10 seconds. */}}
+     their poll. Each poll renders the toasts of the user's running and
+     recently finished activity entries (toastsView) into the hidden inbox;
+     app.js moves them into the stack: a new one is added, one already
+     shown is updated in place, one the user closed stays away; it keeps
+     at most three and dismisses a finished one after its time. */}}
 {{define "toast_stack"}}
 <div id="toasts" class="toasts" role="status" aria-live="polite" aria-label="Notifications"></div>
-<div hidden hx-get="/partials/toasts" hx-trigger="load, every 3s, activity-recorded from:body" hx-target="#toasts" hx-swap="beforeend"></div>
+<div id="toast-inbox" hidden hx-get="/partials/toasts" hx-trigger="load, every 2s, activity-recorded from:body, toast-poll" hx-swap="innerHTML"></div>
 {{end}}
 
 {{define "toasts"}}{{range .Toasts}}{{template "toast" .}}{{end}}{{template "activity_running" (dict "Running" .Running "OOB" true)}}{{end}}
 
-{{/* toast expects activityEntry. */}}
+{{/* toast expects toastEntry. */}}
 {{define "toast"}}
-<div class="toast {{.Status}}" data-toast>
+<div class="toast {{.Status}}" id="toast-{{.ID}}" data-toast data-status="{{.Status}}"{{if .Done}} data-left="{{.Left}}"{{end}}>
   <div class="toast-head">
     {{template "job_badge" .Status}}
     <span class="job-kind">{{.Label}}</span>
@@ -542,7 +543,6 @@
 
 {{define "volumes_table"}}
 <section id="volumes" class="panel">
-  {{template "flash" .Flash}}
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
     <thead><tr>{{if .Backup}}<th class="check"><input type="checkbox" data-select-all aria-label="Select all volumes" title="Select all"></th>{{end}}<th>Name</th><th class="wide-only">Driver</th><th class="wide-only">Scope</th><th>Used by</th><th class="wide-only">Data location</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
@@ -572,7 +572,6 @@
 {{/* volume_files_table expects volumeFilesView. */}}
 {{define "volume_files_table"}}
 <section id="volume-files" class="panel" data-volume-files hx-get="{{.PartialURL}}" hx-trigger="volume-files-changed from:body" hx-swap="outerHTML">
-  {{template "flash" .Flash}}
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <nav class="crumbs mono" aria-label="Folder">
     <a href="/volumes/files/{{.Volume}}">{{.Volume}}</a>
@@ -681,7 +680,6 @@
 
 {{define "compose_table"}}
 <section id="compose" class="panel" hx-get="/partials/compose" hx-trigger="every 5s, compose-changed from:body" hx-swap="outerHTML">
-  {{template "flash" .Flash}}
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
     <thead><tr><th>Project</th><th>Status</th><th class="wide-only">Services</th><th class="wide-only">Compose file</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
@@ -819,7 +817,6 @@
 
 {{define "networks_table"}}
 <section id="networks" class="panel">
-  {{template "flash" .Flash}}
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
     <thead><tr><th>Name</th><th>Driver</th><th class="wide-only">Scope</th><th class="wide-only">Internal</th><th class="wide-only">Used by</th><th class="wide-only">ID</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>

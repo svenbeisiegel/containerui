@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/svenbeisiegel/containerui/internal/jobs"
 )
@@ -31,7 +32,7 @@ func (e *env) toasts() *httpResult {
 
 type httpResult struct{ Body, Trigger string }
 
-func toastCount(body string) int { return strings.Count(body, "data-toast>") }
+func toastCount(body string) int { return strings.Count(body, " data-toast data-status=") }
 
 func TestActivityNoDrawer(t *testing.T) {
 	e := newEnv(t)
@@ -123,8 +124,9 @@ func TestActivityPage(t *testing.T) {
 func TestActivityContainerActions(t *testing.T) {
 	e := newEnv(t)
 	e.login()
+	// The list gets its table without a flash bar; the toast answers.
 	w := e.post("/containers/web/stop", url.Values{"name": {"web"}}, htmx)
-	if w.Header().Get("HX-Trigger") != "activity-recorded" || !strings.Contains(w.Body.String(), "Container web stopped.") {
+	if w.Header().Get("HX-Trigger") != "activity-recorded" || strings.Contains(w.Body.String(), `class="flash`) {
 		t.Errorf("stop = %v\n%s", w.Header(), w.Body.String())
 	}
 	if a := e.activity(); !strings.Contains(a, "stop web") || !strings.Contains(a, `<span class="job-kind">Container</span>`) {
@@ -162,59 +164,100 @@ func TestActivityCompose(t *testing.T) {
 	if a := e.activity(); !strings.Contains(a, "shop stop") || !strings.Contains(a, "succeeded") || !strings.Contains(a, `<span class="job-kind">Compose</span>`) {
 		t.Errorf("after stop: %s", a)
 	}
-	// The toast of the finished job lets the compose views reload.
+	// The poll that sees the job finished lets the compose views reload;
+	// the toast stays for the next polls, without reloading again.
 	if r := e.toasts(); toastCount(r.Body) != 1 || !strings.Contains(r.Body, "shop stop") || !strings.Contains(r.Trigger, "compose-changed") {
 		t.Errorf("toast after stop = %q %s", r.Trigger, r.Body)
 	}
-	if r := e.toasts(); toastCount(r.Body) != 0 || r.Trigger != "" {
+	if r := e.toasts(); toastCount(r.Body) != 1 || r.Trigger != "" {
 		t.Errorf("second poll = %q %s", r.Trigger, r.Body)
 	}
 }
 
 func TestToasts(t *testing.T) {
 	e := newEnv(t)
-	// What finished before the session began is no toast.
+	// What began before the session is no toast, running or not.
 	e.jobs.Record(volumeJobKind, "old", "admin", []string{"Old action."}, nil)
+	early := e.jobs.Begin(volumeJobKind, "early", "admin")
 	e.cookie = nil
 	e.login()
 	e.do("GET", "/containers", nil)
+	early.Finish("Early done.", nil, nil)
 	if r := e.toasts(); toastCount(r.Body) != 0 {
 		t.Errorf("toasts after sign-in: %s", r.Body)
 	}
 
-	// A quick action is a toast once, also across a redirect.
-	e.post("/volumes/delete", url.Values{"name": {"cache"}})
+	// A running action is a running toast; when it ends, the same toast
+	// (by ID) shows how, with the time it stays.
+	run := e.jobs.Begin(containerJobKind, "restart web", "admin")
+	id := `id="toast-` + run.Job().ID + `"`
 	r := e.toasts()
-	if toastCount(r.Body) != 1 || !strings.Contains(r.Body, "Deleted volume cache.") || !strings.Contains(r.Body, "toast succeeded") ||
+	if toastCount(r.Body) != 1 || !strings.Contains(r.Body, id) || !strings.Contains(r.Body, `data-status="running"`) ||
+		!strings.Contains(r.Body, "Running…") || strings.Contains(r.Body, "data-left") ||
 		!strings.Contains(r.Body, `data-toast-close`) || !strings.Contains(r.Body, `id="activity-running" class="nav-count" hx-swap-oob="true"`) {
-		t.Errorf("toast after delete: %s", r.Body)
+		t.Errorf("running toast: %s", r.Body)
 	}
-	if r := e.toasts(); toastCount(r.Body) != 0 {
-		t.Errorf("toast shown twice: %s", r.Body)
+	run.Finish("Container web restarted.", nil, nil)
+	r = e.toasts()
+	if toastCount(r.Body) != 1 || !strings.Contains(r.Body, id) || !strings.Contains(r.Body, `data-status="succeeded"`) ||
+		!strings.Contains(r.Body, "Container web restarted.") || !strings.Contains(r.Body, `data-left="1`) {
+		t.Errorf("finished toast: %s", r.Body)
 	}
 
 	// A failure is a toast too; other users' actions are not.
 	e.post("/containers/nope/start", url.Values{"name": {"nope"}}, htmx)
 	e.jobs.Record(volumeJobKind, "theirs", "bob", []string{"Their action."}, nil)
 	r = e.toasts()
-	if toastCount(r.Body) != 1 || !strings.Contains(r.Body, "toast failed") || strings.Contains(r.Body, "Their action.") {
+	if toastCount(r.Body) != 2 || !strings.Contains(r.Body, "toast failed") || strings.Contains(r.Body, "Their action.") {
 		t.Errorf("toasts after failure: %s", r.Body)
 	}
 
-	// A background job is a toast when it finishes, with its last line.
+	// A background job shows its last line; the poll that sees it finish
+	// reloads the images views.
 	e.post("/images/pull", url.Values{"ref": {"alpine:3"}})
 	e.jobs.Wait()
 	r = e.toasts()
-	if toastCount(r.Body) != 1 || !strings.Contains(r.Body, "alpine:3") || !strings.Contains(r.Trigger, "images-changed") {
+	if !strings.Contains(r.Body, "alpine:3") || !strings.Contains(r.Trigger, "images-changed") {
 		t.Errorf("toast after pull = %q %s", r.Trigger, r.Body)
 	}
 
-	// A flood shows the newest few.
+	// A flood shows the newest few, oldest first.
 	for i := 0; i < maxToasts+3; i++ {
 		e.post("/volumes/prune", nil, htmx)
 	}
-	if n := toastCount(e.toasts().Body); n != maxToasts {
-		t.Errorf("flood = %d toasts", n)
+	r = e.toasts()
+	if n := toastCount(r.Body); n != maxToasts || strings.Contains(r.Body, "alpine:3") {
+		t.Errorf("flood = %d toasts: %s", n, r.Body)
+	}
+	l := e.jobs.List(volumeJobKind)
+	if first, last := strings.Index(r.Body, l[maxToasts-1].ID), strings.Index(r.Body, l[0].ID); first < 0 || last < first {
+		t.Errorf("flood order: %s", r.Body)
+	}
+}
+
+func TestToastLife(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	e.toasts()
+	run := e.jobs.Begin(volumeJobKind, "backup data", "admin")
+	e.post("/volumes/prune", nil, htmx)
+
+	// Later: the finished toast is gone after toastLife, the running one
+	// stays however long it runs.
+	t.Cleanup(func() { toastClock = time.Now })
+	toastClock = func() time.Time { return time.Now().Add(toastLife - time.Second) }
+	if r := e.toasts(); toastCount(r.Body) != 2 || !strings.Contains(r.Body, `data-left="`) {
+		t.Errorf("before the end of its life: %s", r.Body)
+	}
+	toastClock = func() time.Time { return time.Now().Add(toastLife + time.Second) }
+	r := e.toasts()
+	if toastCount(r.Body) != 1 || !strings.Contains(r.Body, run.Job().ID) {
+		t.Errorf("after its life: %s", r.Body)
+	}
+	run.Finish("Downloaded.", nil, nil)
+	toastClock = time.Now
+	if r := e.toasts(); !strings.Contains(r.Body, "Downloaded.") || !strings.Contains(r.Body, `data-status="succeeded"`) {
+		t.Errorf("finished long job: %s", r.Body)
 	}
 }
 

@@ -103,7 +103,7 @@ type imageDetailView struct {
 
 func (s *Server) handleImageDetail(w http.ResponseWriter, r *http.Request) {
 	ref := r.PathValue("ref")
-	list := s.loadImages(r, nil)
+	list := s.loadImages(r)
 	v := imageDetailView{Ref: ref, Caps: list.Caps, CSRF: list.CSRF}
 	for i := range list.Images {
 		if list.Images[i].Ref() == ref {

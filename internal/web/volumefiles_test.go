@@ -156,8 +156,9 @@ func TestVolumeFileActions(t *testing.T) {
 	e.login()
 	e.rt.SetVolumeEntry("data", tar.Header{Name: "conf", Typeflag: tar.TypeDir, Mode: 0o750, Uid: 70, Gid: 71, ModTime: time.Now()}, "")
 
+	// Each action is an activity (its toast tells); the table has no flash.
 	w := e.post("/volumes/files/data/mkdir", url.Values{"path": {"conf"}, "name": {"sub"}}, htmx)
-	if !strings.Contains(w.Body.String(), "Created folder sub.") {
+	if !strings.Contains(e.activity(), "Created folder sub.") || strings.Contains(w.Body.String(), `class="flash`) || w.Header().Get("HX-Trigger") != "activity-recorded" {
 		t.Errorf("mkdir: %s", w.Body.String())
 	}
 	if h, _ := e.rt.VolumeEntryHeader("data", "conf/sub"); h.Typeflag != tar.TypeDir || h.Uid != 70 || h.Mode != 0o755 {
@@ -171,22 +172,22 @@ func TestVolumeFileActions(t *testing.T) {
 		t.Errorf("new.yaml = %+v", h)
 	}
 	w = e.post("/volumes/files/data/newfile", url.Values{"path": {"conf"}, "name": {"new.yaml"}}, htmx)
-	if !strings.Contains(w.Body.String(), "already exists") {
+	if !strings.Contains(e.activity(), "already exists") || !strings.Contains(w.Header().Get("HX-Trigger"), "activity-failed") {
 		t.Errorf("newfile over existing: %s", w.Body.String())
 	}
 	w = e.post("/volumes/files/data/newfile", url.Values{"path": {"conf"}, "name": {"../x"}}, htmx)
-	if !strings.Contains(w.Body.String(), "may not contain /") {
+	if !strings.Contains(e.activity(), "may not contain /") {
 		t.Errorf("newfile with a slash: %s", w.Body.String())
 	}
 	w = e.post("/volumes/files/data/rename", url.Values{"path": {"conf/new.yaml"}, "name": {"renamed.yaml"}}, htmx)
-	if !strings.Contains(w.Body.String(), "Renamed new.yaml to renamed.yaml.") || e.rt.VolumeFiles("data")["conf/renamed.yaml"] != "" {
+	if !strings.Contains(e.activity(), "Renamed new.yaml to renamed.yaml.") || e.rt.VolumeFiles("data")["conf/renamed.yaml"] != "" {
 		t.Errorf("rename: %s %v", w.Body.String(), e.rt.VolumeFiles("data"))
 	}
 	if _, ok := e.rt.VolumeFiles("data")["conf/renamed.yaml"]; !ok {
 		t.Error("renamed file missing")
 	}
 	w = e.post("/volumes/files/data/delete", url.Values{"path": {"conf"}}, htmx)
-	if !strings.Contains(w.Body.String(), "Deleted conf.") {
+	if !strings.Contains(e.activity(), "Deleted conf.") {
 		t.Errorf("delete: %s", w.Body.String())
 	}
 	for k := range e.rt.VolumeFiles("data") {
@@ -196,7 +197,7 @@ func TestVolumeFileActions(t *testing.T) {
 	}
 	// The root cannot be deleted.
 	w = e.post("/volumes/files/data/delete", url.Values{"path": {"/"}}, htmx)
-	if !strings.Contains(w.Body.String(), "cannot be deleted") {
+	if !strings.Contains(e.activity(), "cannot be deleted") {
 		t.Errorf("delete root: %s", w.Body.String())
 	}
 }
