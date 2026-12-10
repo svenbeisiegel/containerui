@@ -388,8 +388,8 @@
     {{$caps := .Caps}}{{$csrf := .CSRF}}{{$upd := .Updates}}{{$refs := .ImageRefs}}
     {{range .Containers}}{{$c := .}}
       <tr>
-        <td class="c-name"><div><a href="/containers/{{.ID}}">{{.Name}}</a></div>
-          <div class="c-tags"><span class="badge {{runClass .State}}">{{.State}}</span>
+        <td class="name-cell"><div><a href="/containers/{{.ID}}">{{.Name}}</a></div>
+          <div class="row-tags"><span class="badge {{runClass .State}}">{{.State}}</span>
           {{- $h := health .Status}}{{if ne $h "none"}} <span class="badge {{healthClass $h}}">{{$h}}</span>{{end}}
           {{- with index $upd .ID}} {{template "update_badge" (dict "C" $c "Caps" $caps "U" . "Class" "wide-only" "Text" "update")}}{{end}}
           {{- with index .Labels "com.docker.compose.project"}} {{if $caps.Compose}}<a class="tag wide-only" href="/compose/{{.}}" title="Compose project">{{.}}</a>{{else}}<span class="tag wide-only" title="Compose project">{{.}}</span>{{end}}{{end}}</div></td>
@@ -451,8 +451,13 @@
     {{range .Images}}
       {{$u := index $upd .Ref}}
       <tr>
-        <td class="mono"><a href="/images/{{.Ref}}" title="{{.Repository}}"><span class="wide-only">{{.Repository}}</span><span class="narrow-only">{{imageName .Repository}}</span></a>{{if .InUse}} <span class="badge ok wide-only" title="In use by {{.InUse}} container(s)">used</span>{{else}} <span class="badge wide-only" title="No container was created from this image">unused</span>{{end}}</td>
-        <td class="mono">{{if .Superseded}}<span title="{{.Digest}}">@{{shortDigest .Digest}}</span> <span class="badge" title="No tag points to this image any more{{with index $.CurrentTags .Repository}}. Now: {{.}}{{end}}">superseded</span>{{else}}{{.Tag}}{{end}}<span class="wide-only">{{if $u.Available}} <span class="badge warn update-tag" title="{{if $u.DigestChanged}}The registry has a newer image for this tag. {{end}}{{with $u.NewerTags}}Newer versions: {{range $i, $t := .}}{{if $i}}, {{end}}{{$t.Name}}{{end}}{{end}}">update</span>{{else if $u.Status.Err}} <span class="muted small" title="{{$u.Status.Err}}">not checked</span>{{else if $u.Status.TagGone}} <span class="muted small" title="The registry no longer has this tag{{with $u.NewerLocal}}; version {{.}} is already pulled{{end}}">not in registry</span>{{end}}</span></td>
+        <td class="name-cell mono"><div><a href="/images/{{.Ref}}" title="{{.Repository}}"><span class="wide-only">{{.Repository}}</span><span class="narrow-only">{{imageName .Repository}}</span></a></div>
+          <div class="row-tags">{{if .InUse}}<span class="badge ok wide-only" title="In use by {{.InUse}} container(s)">used</span>{{else}}<span class="badge wide-only" title="No container was created from this image">unused</span>{{end}}
+          {{- if .Superseded}} <span class="badge" title="No tag points to this image any more{{with index $.CurrentTags .Repository}}. Now: {{.}}{{end}}">superseded</span>{{end}}
+          {{- if $u.Available}} <span class="badge warn update-tag wide-only" title="{{if $u.DigestChanged}}The registry has a newer image for this tag. {{end}}{{with $u.NewerTags}}Newer versions: {{range $i, $t := .}}{{if $i}}, {{end}}{{$t.Name}}{{end}}{{end}}">update</span>
+          {{- else if $u.Status.Err}} <span class="badge wide-only" title="{{$u.Status.Err}}">not checked</span>
+          {{- else if $u.Status.TagGone}} <span class="badge wide-only" title="The registry no longer has this tag{{with $u.NewerLocal}}; version {{.}} is already pulled{{end}}">not in registry</span>{{end}}</div></td>
+        <td class="mono">{{if .Superseded}}<span title="{{.Digest}}">@{{shortDigest .Digest}}</span>{{else}}{{.Tag}}{{end}}</td>
         <td class="id wide-only" title="{{.ID}}">{{shortID .ID}}</td>
         <td class="wide-only">{{.Size}}</td>
         <td class="wide-only" title="{{datetime .Created}}">{{ago .Created}}</td>
@@ -657,7 +662,8 @@
     {{range .Volumes}}
       <tr>
         {{if $backup}}<td class="check"><input type="checkbox" name="volume" value="{{.Name}}" form="volume-backup-form" aria-label="Select {{.Name}}"{{if .InUse}} data-in-use{{end}}></td>{{end}}
-        <td class="mono"><a href="/volumes/{{.Name}}" title="{{.Name}}">{{if gt (len .Name) 40}}{{shortID .Name}}…{{else}}{{.Name}}{{end}}</a>{{if .UsedBy}} <span class="badge ok wide-only" title="Used by {{len .UsedBy}} container(s)">used</span>{{else}} <span class="badge wide-only" title="No container mounts this volume">unused</span>{{end}}</td>
+        <td class="name-cell mono"><div><a href="/volumes/{{.Name}}" title="{{.Name}}">{{if gt (len .Name) 40}}{{shortID .Name}}…{{else}}{{.Name}}{{end}}</a></div>
+          <div class="row-tags">{{if .UsedBy}}<span class="badge ok wide-only" title="Used by {{len .UsedBy}} container(s)">used</span>{{else}}<span class="badge wide-only" title="No container mounts this volume">unused</span>{{end}}</div></td>
         <td class="wide-only">{{.Driver}}</td>
         <td class="wide-only">{{.Scope}}</td>
         <td>{{template "volume_users" .UsedBy}}</td>
@@ -788,19 +794,20 @@
 <section id="compose" class="panel" hx-get="/partials/compose" hx-trigger="every 5s, compose-changed from:body" hx-swap="outerHTML">
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
-    <thead><tr><th>Project</th><th>Status</th><th class="wide-only">Services</th><th class="wide-only">Compose file</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
+    <thead><tr><th>Project</th><th class="wide-only">Services</th><th class="wide-only">Compose file</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
     <tbody>
     {{$csrf := .CSRF}}
     {{range .Projects}}
       <tr>
-        <td><a href="/compose/{{.Name}}">{{.Name}}</a></td>
-        <td>{{template "compose_status" .}}</td>
-        <td class="wide-only">{{with .ServiceNames}}{{join . ", "}}{{else}}<span class="muted">–</span>{{end}}</td>
-        <td class="small wide-only">{{if .Stored}}<span class="badge info">stored</span>{{else if .ConfigFiles}}<span class="mono" title="Deployed outside ContainerUI">{{join .ConfigFiles ", "}}</span>{{else}}<span class="muted">unknown</span>{{end}}</td>
+        <td class="name-cell"><div><a href="/compose/{{.Name}}">{{.Name}}</a></div>
+          <div class="row-tags"><span class="badge {{if eq .Status "running"}}ok{{else if eq .Status "partial"}}warn{{else if eq .Status "stopped"}}muted{{else}}info{{end}}">{{.Status}}</span>
+          {{- if .Stored}} <span class="badge info" title="Stored in ContainerUI">stored</span>{{end}}</div></td>
+        <td class="wide-only">{{with .ServiceNames}}{{join . ", "}}{{else}}<span class="muted">–</span>{{end}}{{if .Deployed}}<div class="muted small">{{.Running}}/{{.Total}} running</div>{{end}}</td>
+        <td class="small wide-only">{{if .Stored}}<span class="muted">stored in ContainerUI</span>{{else if .ConfigFiles}}<span class="mono" title="Deployed outside ContainerUI">{{join .ConfigFiles ", "}}</span>{{else}}<span class="muted">unknown</span>{{end}}</td>
         <td class="right">{{template "compose_actions" (dict "P" . "View" "list" "CSRF" $csrf "Menu" true)}}</td>
       </tr>
     {{else}}
-      <tr><td colspan="5" class="empty">{{if .Err}}Could not load compose projects.{{else}}No compose projects yet. Use <em>Create compose</em> to add one.{{end}}</td></tr>
+      <tr><td colspan="4" class="empty">{{if .Err}}Could not load compose projects.{{else}}No compose projects yet. Use <em>Create compose</em> to add one.{{end}}</td></tr>
     {{end}}
     </tbody>
   </table></div>
@@ -930,7 +937,8 @@
     {{$csrf := .CSRF}}
     {{range .Networks}}
       <tr>
-        <td class="mono"><a href="/networks/{{.Name}}">{{.Name}}</a>{{if .Predefined}} <span class="badge info wide-only" title="Created by the runtime">built-in</span>{{end}}</td>
+        <td class="name-cell mono"><div><a href="/networks/{{.Name}}">{{.Name}}</a></div>
+          <div class="row-tags">{{if .Predefined}}<span class="badge info wide-only" title="Created by the runtime">built-in</span>{{end}}</div></td>
         <td>{{.Driver}}</td>
         <td class="wide-only">{{.Scope}}</td>
         <td class="wide-only">{{if .Internal}}yes{{else}}<span class="muted">no</span>{{end}}</td>
