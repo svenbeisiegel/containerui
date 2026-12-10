@@ -379,6 +379,11 @@ a.card:hover::after, a.card:focus-visible::after { opacity: 1; }
 .stat-cards { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .75rem; }
 .stat-cards .card .num { font-size: 1.45rem; overflow-wrap: break-word; }
 @media (max-width: 640px) { .stat-cards .card .num { font-size: 1.15rem; } }
+/* A container's detail page: always four cards, 2×2 on narrow screens. */
+.stat-cards-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .stat-cards-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.card-tags { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .35rem; }
+.card-tags .tag { margin-top: 0; }
 .stat-cards .card .num.mono-num { font-family: var(--mono); font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
 /* System page: a column of panels inside .grid2, usage bars and the
    CPU/Memory order of the process table. */

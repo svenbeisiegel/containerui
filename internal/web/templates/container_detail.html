@@ -8,13 +8,21 @@
 {{if $v.Err}}<div class="flash error">{{$v.Err}}</div>{{end}}
 {{with $v.Job}}{{template "recreate_job" .}}{{end}}
 {{with $v.Container}}{{$c := .}}
-<div class="cards stat-cards">
-  <div class="card"><span class="label">State</span><span class="num">{{template "state" .State}}</span><span class="sub">{{.Status}}</span></div>
-  <div class="card"><span class="label">Image</span><span class="num mono-num"><a href="/images/{{.Image}}">{{.Image}}</a></span>{{with $v.Updates}}<span class="sub">{{template "update_badge" (dict "C" $c "Caps" $v.Caps "U" . "Text" "update available")}}</span>{{end}}</div>
-  <div class="card"><span class="label">Created</span><span class="num">{{ago .Created}}</span></div>
+{{/* Health: the inspect document's, else read from the status text; ""
+     means the container has no health check. */}}
+{{$h := ""}}{{if $v.HasInfo}}{{$h = $i.Health}}{{end}}{{if not $h}}{{$h = health .Status}}{{if eq $h "none"}}{{$h = ""}}{{end}}{{end}}
+<div class="cards stat-cards stat-cards-4">
+  <div class="card"><span class="label">State</span>
+    <div class="card-tags">{{template "state" .State}}
+      {{- if $h}} <span class="badge {{if eq $h "healthy"}}ok{{else if eq $h "unhealthy"}}bad{{else}}warn{{end}}">{{$h}}</span>{{else}} <span class="badge" title="The container has no health check">no-healthcheck</span>{{end}}
+      {{- with $v.Updates}} {{template "update_badge" (dict "C" $c "Caps" $v.Caps "U" . "Text" "update available")}}{{end}}
+      {{- with $v.Project}} {{if $v.Caps.Compose}}<a class="tag" href="/compose/{{.}}" title="Compose project">{{.}}</a>{{else}}<span class="tag" title="Compose project">{{.}}</span>{{end}}{{end}}</div></div>
+  <div class="card"><span class="label">Image</span><span class="num mono-num"><a href="/images/{{.Image}}">{{.Image}}</a></span></div>
+  <div class="card"><span class="label">Created</span><span class="num">{{ago .Created}}</span><span class="sub">{{upStatus .Status}}</span></div>
   {{if $v.HasInfo}}
   <div class="card"><span class="label">Restart policy</span><span class="num">{{with $i.Restart}}{{.}}{{else}}none{{end}}</span><span class="sub">restarted {{$i.RestartCount}} time{{if ne $i.RestartCount 1}}s{{end}}</span></div>
-  {{with $i.Health}}<div class="card"><span class="label">Health</span><span class="num"><span class="badge {{if eq . "healthy"}}ok{{else if eq . "unhealthy"}}bad{{else}}warn{{end}}">{{.}}</span></span></div>{{end}}
+  {{else}}
+  <div class="card"><span class="label">Restart policy</span><span class="num muted">unknown</span></div>
   {{end}}
 </div>
 

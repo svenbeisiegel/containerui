@@ -77,7 +77,7 @@ func TestDetailLayout(t *testing.T) {
 		"/compose/shop":      {">Services<", "<h2>Overview</h2>", "<h2>Services</h2>"},
 	} {
 		body := e.do("GET", path, nil).Body.String()
-		if !strings.Contains(body, `<div class="cards stat-cards">`) {
+		if !strings.Contains(body, `<div class="cards stat-cards`) {
 			t.Errorf("GET %s: no summary cards", path)
 		}
 		for _, want := range items {
