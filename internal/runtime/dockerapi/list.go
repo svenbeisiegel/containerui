@@ -205,9 +205,10 @@ type listImageJSON struct {
 	Containers  int // -1: not counted by the daemon
 }
 
-// convertImages returns one row per tag like the docker CLI; an image
-// without tags gets one row per repository it has a digest in, or a
-// "<none>" row, unless untagged is false (the docker CLI hides untagged
+// convertImages returns one row per tag like the docker CLI. An image
+// without tags (superseded: its tag moved on) gets one row per repository
+// it has a digest in, addressed as repo@digest; one without any gets a
+// "<none>" row only when untagged is true (the docker CLI hides untagged
 // images since 29; podman lists them). counts holds the containers per
 // image ID where the daemon did not count them.
 func convertImages(list []listImageJSON, counts map[string]int, untagged bool) []runtime.Image {
@@ -237,20 +238,17 @@ func convertImages(list []listImageJSON, counts map[string]int, untagged bool) [
 			}
 			continue
 		}
-		if !untagged {
-			continue
-		}
 		seen := map[string]bool{}
 		for _, ref := range r.RepoDigests {
-			repo, _, _ := strings.Cut(ref, "@")
-			if repo == "" || repo == "<none>" || seen[repo] {
+			repo, digest, _ := strings.Cut(ref, "@")
+			if repo == "" || repo == "<none>" || digest == "" || digest == "<none>" || seen[repo] {
 				continue
 			}
 			seen[repo] = true
-			img.Repository = repo
+			img.Repository, img.Digest = repo, digest
 			out = append(out, img)
 		}
-		if len(seen) == 0 {
+		if len(seen) == 0 && untagged {
 			out = append(out, img)
 		}
 	}

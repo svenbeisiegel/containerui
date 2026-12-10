@@ -80,6 +80,11 @@ func NewSeeded() *Runtime {
 	f.AddImage(runtime.Image{ID: "sha256:aaa111", Repository: "alpine", Tag: "latest", Size: "8.3MB", Created: now.Add(-48 * time.Hour)})
 	f.AddImage(runtime.Image{ID: "sha256:bbb222", Repository: "nginx", Tag: "1.27", Size: "190MB", Created: now.Add(-72 * time.Hour)})
 	f.AddContainer(runtime.Container{ID: "c0ffee000001", Name: "web", Image: "nginx:1.27", State: runtime.StateRunning, Status: "Up 2 hours", Ports: "127.0.0.1:8080->80/tcp", Networks: []string{"bridge"}, Mounts: []string{"data"}, Created: now.Add(-2 * time.Hour)})
+	// nginx:latest was pulled again: "legacy" still runs the old image,
+	// which only its digest ties to the repository now.
+	f.AddImage(runtime.Image{ID: "sha256:ddd444d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9", Repository: "nginx", Tag: "<none>",
+		Digest: "sha256:1f2e3d4c5b6a79880716253443526170819a2b3c4d5e6f708192a3b4c5d69c8b7", Size: "188MB", Created: now.Add(-30 * 24 * time.Hour)})
+	f.AddContainer(runtime.Container{ID: "c0ffee000003", Name: "legacy", Image: "sha256:ddd444d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9", State: runtime.StateRunning, Status: "Up 3 days", Networks: []string{"bridge"}, Created: now.Add(-20 * 24 * time.Hour)})
 	f.AddContainer(runtime.Container{ID: "c0ffee000002", Name: "job", Image: "alpine:latest", State: runtime.StateExited, Status: "Exited (0) 1 hour ago", Networks: []string{"bridge"}, Created: now.Add(-3 * time.Hour)})
 	f.volumes = []runtime.Volume{volume("data", "guest"), volume("cache", "guest")}
 	f.SetVolumeFile("data", "index.html", "<h1>Hello from the data volume</h1>\n")

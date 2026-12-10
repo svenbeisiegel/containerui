@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -163,6 +164,44 @@ func imageUsers(img runtime.Image, cs []runtime.Container) []runtime.Container {
 
 // containerUsesImage reports whether c was created from img: by image ID
 // (its tag has moved on), by repository and digest, or by reference.
+// supersededRefs returns, by container ID, the repo@digest reference of
+// the superseded image a container runs: one the runtime lists only by
+// image ID because its tag has moved on. It lists images only when some
+// container is listed by image ID.
+func (s *Server) supersededRefs(ctx context.Context, cs []runtime.Container) map[string]string {
+	byID := false
+	for _, c := range cs {
+		if _, err := registry.ParseRef(c.Image); errors.Is(err, registry.ErrNotRegistry) {
+			byID = true
+			break
+		}
+	}
+	if !byID {
+		return nil
+	}
+	imgs, err := s.rt.ListImages(ctx)
+	if err != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for _, c := range cs {
+		if _, err := registry.ParseRef(c.Image); !errors.Is(err, registry.ErrNotRegistry) {
+			continue
+		}
+		id := strings.TrimPrefix(c.Image, "sha256:")
+		if len(id) < 6 {
+			continue
+		}
+		for _, img := range imgs {
+			if img.Superseded() && strings.HasPrefix(strings.TrimPrefix(img.ID, "sha256:"), id) {
+				out[c.ID] = img.Ref()
+				break
+			}
+		}
+	}
+	return out
+}
+
 func containerUsesImage(c runtime.Container, img runtime.Image) bool {
 	r, err := registry.ParseRef(c.Image)
 	switch {

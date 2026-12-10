@@ -17,7 +17,8 @@
       {{- if $h}} <span class="badge {{if eq $h "healthy"}}ok{{else if eq $h "unhealthy"}}bad{{else}}warn{{end}}">{{$h}}</span>{{else}} <span class="badge" title="The container has no health check">no-healthcheck</span>{{end}}
       {{- with $v.Updates}} {{template "update_badge" (dict "C" $c "Caps" $v.Caps "U" . "Text" "update available")}}{{end}}
       {{- with $v.Project}} {{if $v.Caps.Compose}}<a class="tag" href="/compose/{{.}}" title="Compose project">{{.}}</a>{{else}}<span class="tag" title="Compose project">{{.}}</span>{{end}}{{end}}</div></div>
-  <div class="card"><span class="label">Image</span><span class="num mono-num"><a href="/images/{{.Image}}">{{.Image}}</a></span></div>
+  {{$img := or $v.ImageRef .Image}}
+  <div class="card"><span class="label">Image</span><span class="num mono-num"><a href="/images/{{$img}}">{{$img}}</a></span></div>
   <div class="card"><span class="label">Created</span><span class="num">{{ago .Created}}</span><span class="sub">{{upStatus .Status}}</span></div>
   {{if $v.HasInfo}}
   <div class="card"><span class="label">Restart policy</span><span class="num">{{with $i.Restart}}{{.}}{{else}}none{{end}}</span><span class="sub">restarted {{$i.RestartCount}} time{{if ne $i.RestartCount 1}}s{{end}}</span></div>
@@ -32,7 +33,7 @@
     <dl class="props">
       <dt>Name</dt><dd class="mono">{{.Name}}</dd>
       <dt>ID</dt><dd class="mono break">{{.ID}}</dd>
-      <dt>Image</dt><dd class="mono break"><a href="/images/{{.Image}}">{{.Image}}</a></dd>
+      <dt>Image</dt><dd class="mono break"><a href="/images/{{or $v.ImageRef .Image}}">{{or $v.ImageRef .Image}}</a>{{if $v.ImageRef}}<div class="muted small">image ID {{.Image}}</div>{{end}}</dd>
       <dt>Created</dt><dd>{{datetime .Created}}</dd>
       {{if .Command}}<dt>Command</dt><dd class="mono break">{{.Command}}</dd>{{end}}
       {{with $i.Config.WorkingDir}}<dt>Working dir</dt><dd class="mono">{{.}}</dd>{{end}}

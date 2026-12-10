@@ -88,13 +88,15 @@ func parsePodmanContainers(data []byte) ([]runtime.Container, error) {
 }
 
 type podmanImageJSON struct {
-	ID         string   `json:"Id"`
-	RepoTags   []string `json:"RepoTags"`
-	Names      []string `json:"Names"` // the tags; podman 5 leaves RepoTags null
-	Digest     string   `json:"Digest"`
-	Size       int64    `json:"Size"`
-	Created    int64    `json:"Created"`
-	Containers int      `json:"Containers"`
+	ID       string   `json:"Id"`
+	RepoTags []string `json:"RepoTags"`
+	Names    []string `json:"Names"` // the tags; podman 5 leaves RepoTags null
+	// RepoDigests keeps the repository of an image whose tag moved on.
+	RepoDigests []string `json:"RepoDigests"`
+	Digest      string   `json:"Digest"`
+	Size        int64    `json:"Size"`
+	Created     int64    `json:"Created"`
+	Containers  int      `json:"Containers"`
 }
 
 // parsePodmanImages returns one row per tag, like docker (podman lists an
@@ -120,7 +122,21 @@ func parsePodmanImages(data []byte) ([]runtime.Image, error) {
 			tags = r.Names
 		}
 		if len(tags) == 0 {
-			out = append(out, img)
+			// Superseded: one row per repository it has a digest in.
+			seen := map[string]bool{}
+			for _, ref := range r.RepoDigests {
+				repo, digest, _ := strings.Cut(ref, "@")
+				if repo == "" || repo == "<none>" || digest == "" || seen[repo] {
+					continue
+				}
+				seen[repo] = true
+				row := img
+				row.Repository, row.Digest = repo, digest
+				out = append(out, row)
+			}
+			if len(seen) == 0 {
+				out = append(out, img)
+			}
 			continue
 		}
 		for _, ref := range tags {

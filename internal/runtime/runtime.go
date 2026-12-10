@@ -335,9 +335,20 @@ func (i Image) Ref() string {
 		return i.ID
 	}
 	if i.Tag == "" || i.Tag == "<none>" {
+		if i.Digest != "" {
+			// Superseded: the bare repository would mean its :latest.
+			return i.Repository + "@" + i.Digest
+		}
 		return i.Repository
 	}
 	return i.Repository + ":" + i.Tag
+}
+
+// Superseded reports an image no tag points to any more (its tag moved to
+// a newer image) whose repository is still known from its registry digest;
+// Ref addresses it as repo@digest.
+func (i Image) Superseded() bool {
+	return i.Repository != "" && i.Repository != "<none>" && (i.Tag == "" || i.Tag == "<none>") && i.Digest != ""
 }
 
 // SplitRef splits "registry:5000/repo:tag" into repository and tag. The tag

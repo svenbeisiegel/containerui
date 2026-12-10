@@ -385,7 +385,7 @@
   <div class="table-wrap"><table>
     <thead><tr><th>Name</th><th class="wide-only">Image</th><th class="wide-only">Ports</th><th class="wide-only">Created</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
     <tbody>
-    {{$caps := .Caps}}{{$csrf := .CSRF}}{{$upd := .Updates}}
+    {{$caps := .Caps}}{{$csrf := .CSRF}}{{$upd := .Updates}}{{$refs := .ImageRefs}}
     {{range .Containers}}{{$c := .}}
       <tr>
         <td class="c-name"><div><a href="/containers/{{.ID}}">{{.Name}}</a></div>
@@ -393,7 +393,7 @@
           {{- $h := health .Status}}{{if ne $h "none"}} <span class="badge {{healthClass $h}}">{{$h}}</span>{{end}}
           {{- with index $upd .ID}} {{template "update_badge" (dict "C" $c "Caps" $caps "U" . "Class" "wide-only" "Text" "update")}}{{end}}
           {{- with index .Labels "com.docker.compose.project"}} {{if $caps.Compose}}<a class="tag wide-only" href="/compose/{{.}}" title="Compose project">{{.}}</a>{{else}}<span class="tag wide-only" title="Compose project">{{.}}</span>{{end}}{{end}}</div></td>
-        <td class="mono wide-only">{{.Image}}</td>
+        <td class="mono wide-only">{{with index $refs .ID}}<span title="{{.}}">{{shortRef .}}</span>{{else}}{{.Image}}{{end}}</td>
         <td class="mono small wide-only">{{.Ports}}</td>
         <td class="c-created wide-only" title="{{datetime .Created}}">{{ago .Created}}<div class="muted small">{{upStatus .Status}}</div></td>
         <td class="right">{{template "container_actions" (dict "C" . "Caps" $caps "View" "list" "CSRF" $csrf "Updates" (index $upd .ID) "Menu" true)}}</td>
@@ -452,7 +452,7 @@
       {{$u := index $upd .Ref}}
       <tr>
         <td class="mono"><a href="/images/{{.Ref}}" title="{{.Repository}}"><span class="wide-only">{{.Repository}}</span><span class="narrow-only">{{imageName .Repository}}</span></a>{{if .InUse}} <span class="badge ok wide-only" title="In use by {{.InUse}} container(s)">used</span>{{else}} <span class="badge wide-only" title="No container was created from this image">unused</span>{{end}}</td>
-        <td class="mono">{{.Tag}}<span class="wide-only">{{if $u.Available}} <span class="badge warn update-tag" title="{{if $u.DigestChanged}}The registry has a newer image for this tag. {{end}}{{with $u.NewerTags}}Newer versions: {{range $i, $t := .}}{{if $i}}, {{end}}{{$t.Name}}{{end}}{{end}}">update</span>{{else if $u.Status.Err}} <span class="muted small" title="{{$u.Status.Err}}">not checked</span>{{else if $u.Status.TagGone}} <span class="muted small" title="The registry no longer has this tag{{with $u.NewerLocal}}; version {{.}} is already pulled{{end}}">not in registry</span>{{end}}</span></td>
+        <td class="mono">{{if .Superseded}}<span title="{{.Digest}}">@{{shortDigest .Digest}}</span> <span class="badge" title="No tag points to this image any more{{with index $.CurrentTags .Repository}}. Now: {{.}}{{end}}">superseded</span>{{else}}{{.Tag}}{{end}}<span class="wide-only">{{if $u.Available}} <span class="badge warn update-tag" title="{{if $u.DigestChanged}}The registry has a newer image for this tag. {{end}}{{with $u.NewerTags}}Newer versions: {{range $i, $t := .}}{{if $i}}, {{end}}{{$t.Name}}{{end}}{{end}}">update</span>{{else if $u.Status.Err}} <span class="muted small" title="{{$u.Status.Err}}">not checked</span>{{else if $u.Status.TagGone}} <span class="muted small" title="The registry no longer has this tag{{with $u.NewerLocal}}; version {{.}} is already pulled{{end}}">not in registry</span>{{end}}</span></td>
         <td class="id wide-only" title="{{.ID}}">{{shortID .ID}}</td>
         <td class="wide-only">{{.Size}}</td>
         <td class="wide-only" title="{{datetime .Created}}">{{ago .Created}}</td>

@@ -32,7 +32,7 @@
     <dl class="props">
       {{with $v.Image}}<dt>Repository</dt><dd class="mono break">{{.Repository}}</dd>
       {{if and .Repository (ne .Repository "<none>")}}{{with imageRef .Ref}}{{if .Registry}}<dt>Registry</dt><dd class="mono">{{.Registry}}</dd>{{end}}{{if .Namespace}}<dt>Namespace</dt><dd class="mono">{{.Namespace}}</dd>{{end}}<dt>Name</dt><dd class="mono">{{.Name}}</dd>{{end}}{{end}}
-      <dt>Tag</dt><dd class="mono">{{.Tag}}</dd>{{end}}
+      <dt>Tag</dt><dd class="mono">{{if .Superseded}}<span class="muted">none</span> <span class="badge" title="No tag points to this image any more">superseded</span>{{else}}{{.Tag}}{{end}}</dd>{{end}}
       <dt>ID</dt><dd class="mono break">{{if $i.ID}}{{$i.ID}}{{else if $v.Image}}{{$v.Image.ID}}{{end}}</dd>
       {{with $i.RepoTags}}<dt>Tags</dt><dd class="chips">{{range .}}<a class="chip mono" href="/images/{{.}}">{{.}}</a>{{end}}</dd>{{end}}
       {{with $i.RepoDigests}}<dt>Digests</dt><dd class="mono small break">{{range $n, $d := .}}{{if $n}}<br>{{end}}{{$d}}{{end}}</dd>{{end}}

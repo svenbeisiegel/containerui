@@ -120,9 +120,12 @@ type containersView struct {
 	Containers []runtime.Container
 	// Updates lists the newer images a container can be updated to, by ID.
 	Updates map[string][]updates.Candidate
-	Err     string
-	Caps    runtime.Capabilities
-	CSRF    string
+	// ImageRefs: the repo@digest of the superseded image a container
+	// runs, by ID, for those the runtime lists by image ID.
+	ImageRefs map[string]string
+	Err       string
+	Caps      runtime.Capabilities
+	CSRF      string
 }
 
 func (s *Server) loadContainers(r *http.Request) containersView {
@@ -132,6 +135,7 @@ func (s *Server) loadContainers(r *http.Request) containersView {
 		v.Err = userError(err)
 	}
 	v.Containers = cs
+	v.ImageRefs = s.supersededRefs(r.Context(), cs)
 	if s.updates != nil {
 		v.Updates = map[string][]updates.Candidate{}
 		for _, c := range cs {
@@ -168,6 +172,9 @@ type containerDetailView struct {
 	Updates []updates.Candidate
 	// Job is the running or recent recreate job of the container.
 	Job *recreateJobView
+	// ImageRef: the repo@digest of the superseded image the container
+	// runs, when the runtime lists it by image ID.
+	ImageRef string
 }
 
 func (s *Server) handleContainerDetail(w http.ResponseWriter, r *http.Request) {
@@ -178,6 +185,9 @@ func (s *Server) handleContainerDetail(w http.ResponseWriter, r *http.Request) {
 			if cs[i].ID == id || cs[i].Name == id {
 				v.Container = &cs[i]
 			}
+		}
+		if v.Container != nil {
+			v.ImageRef = s.supersededRefs(r.Context(), []runtime.Container{*v.Container})[v.Container.ID]
 		}
 	}
 	var inspectErr error
@@ -667,6 +677,9 @@ type imagesView struct {
 	Updates map[string]updates.Image
 	// UpdateCount: how many listed images have an update.
 	UpdateCount int
+	// CurrentTags lists, per repository with a superseded image, where
+	// its tags point now ("latest → 9a233a6b05e1").
+	CurrentTags map[string]string
 	Scan        *updates.State
 	Err         string
 	Caps        runtime.Capabilities
@@ -696,6 +709,7 @@ func (s *Server) loadImages(r *http.Request) imagesView {
 	cs, _ := s.rt.ListContainers(r.Context(), runtime.ListContainersOpts{All: true})
 	markImageUse(imgs, cs)
 	v.Images = imgs
+	v.CurrentTags = currentTags(imgs)
 	if s.updates != nil {
 		st := s.updates.State()
 		v.Scan = &st
@@ -710,6 +724,31 @@ func (s *Server) loadImages(r *http.Request) imagesView {
 		}
 	}
 	return v
+}
+
+// currentTags returns, for each repository that has a superseded image,
+// its tags and the images they point to now, e.g. "latest → 9a233a6b05e1".
+func currentTags(imgs []runtime.Image) map[string]string {
+	var out map[string]string
+	for _, img := range imgs {
+		if !img.Superseded() {
+			continue
+		}
+		if out == nil {
+			out = map[string]string{}
+		}
+		if _, ok := out[img.Repository]; ok {
+			continue
+		}
+		var tags []string
+		for _, t := range imgs {
+			if t.Repository == img.Repository && !t.Superseded() && t.Tag != "" && t.Tag != "<none>" {
+				tags = append(tags, t.Tag+" → "+shortID(t.ID))
+			}
+		}
+		out[img.Repository] = strings.Join(tags, ", ")
+	}
+	return out
 }
 
 // markImageUse sets InUse on each image row to the containers created

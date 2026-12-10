@@ -14,6 +14,8 @@ import (
 
 var funcs = template.FuncMap{
 	"shortID":     shortID,
+	"shortDigest": shortDigest,
+	"shortRef":    shortRef,
 	"hasErrors":   compose.HasErrors,
 	"ago":         ago,
 	"join":        strings.Join,
@@ -93,6 +95,31 @@ func shortID(id string) string {
 		return id[:12]
 	}
 	return id
+}
+
+// shortDigest shortens a digest or image ID to the first and last five
+// characters of its hash: "sha256:1f2e3…9c8b7".
+func shortDigest(d string) string {
+	algo, hash, ok := strings.Cut(d, ":")
+	if !ok {
+		algo, hash = "", d
+	}
+	if len(hash) > 12 {
+		hash = hash[:5] + "…" + hash[len(hash)-5:]
+	}
+	if algo == "" {
+		return hash
+	}
+	return algo + ":" + hash
+}
+
+// shortRef shortens the digest of a "repo@sha256:…" reference; any other
+// reference is returned as it is.
+func shortRef(ref string) string {
+	if repo, d, ok := strings.Cut(ref, "@"); ok {
+		return repo + "@" + shortDigest(d)
+	}
+	return ref
 }
 
 func ago(t time.Time) string {

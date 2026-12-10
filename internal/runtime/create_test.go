@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -116,13 +117,18 @@ func TestSplitRef(t *testing.T) {
 
 func TestImageRef(t *testing.T) {
 	cases := map[Image]string{
-		{ID: "sha256:abc", Repository: "<none>", Tag: "<none>"}: "sha256:abc",
-		{ID: "x", Repository: "alpine", Tag: "latest"}:          "alpine:latest",
-		{ID: "x", Repository: "alpine", Tag: "<none>"}:          "alpine",
+		{ID: "sha256:abc", Repository: "<none>", Tag: "<none>"}:             "sha256:abc",
+		{ID: "x", Repository: "alpine", Tag: "latest"}:                      "alpine:latest",
+		{ID: "x", Repository: "alpine", Tag: "<none>"}:                      "alpine",
+		{ID: "x", Repository: "alpine", Tag: "latest", Digest: "sha256:d1"}: "alpine:latest",
+		{ID: "x", Repository: "alpine", Tag: "<none>", Digest: "sha256:d1"}: "alpine@sha256:d1",
 	}
 	for img, want := range cases {
 		if got := img.Ref(); got != want {
 			t.Errorf("Ref(%+v) = %q; want %q", img, got, want)
+		}
+		if got, sup := img.Superseded(), strings.Contains(want, "@"); got != sup {
+			t.Errorf("Superseded(%+v) = %v; want %v", img, got, sup)
 		}
 	}
 }

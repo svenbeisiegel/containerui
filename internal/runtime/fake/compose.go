@@ -141,7 +141,11 @@ func (f *Runtime) InspectImage(_ context.Context, ref string) (json.RawMessage, 
 	if img.Digest != "" {
 		digests = []string{img.Repository + "@" + img.Digest}
 	}
-	return json.Marshal(map[string]any{"Id": img.ID, "RepoTags": []string{img.Ref()}, "RepoDigests": digests,
+	tags := []string{img.Ref()}
+	if img.Superseded() {
+		tags = []string{}
+	}
+	return json.Marshal(map[string]any{"Id": img.ID, "RepoTags": tags, "RepoDigests": digests,
 		"Created": img.Created, "Size": 5 << 20, "Architecture": "amd64", "Os": "linux",
 		"RootFS": map[string]any{"Type": "layers", "Layers": []string{"sha256:1111", "sha256:2222", "sha256:3333"}},
 		"Config": map[string]any{"Env": imageEnv}})

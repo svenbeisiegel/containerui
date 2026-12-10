@@ -247,17 +247,17 @@ func TestListImages(t *testing.T) {
 		{ID: "sha256:a1", Repository: "alpine", Tag: "latest", Size: "8.42MB", Created: created, Containers: 2},
 		{ID: "sha256:a1", Repository: "alpine", Tag: "3.22", Size: "8.42MB", Created: created, Containers: 2},
 	}
-	untagged := []runtime.Image{
-		{ID: "sha256:b2", Repository: "ghcr.io/x/app", Tag: "<none>", Size: "202MB", Created: created, Containers: 1},
-		{ID: "sha256:c3", Repository: "<none>", Tag: "<none>", Size: "999B", Created: created},
-	}
-	// docker's CLI hides untagged images, podman's lists them.
+	// A superseded image keeps its repository and digest (Ref
+	// ghcr.io/x/app@sha256:d2) on both; an anonymous one is listed by
+	// podman only, as docker's CLI hides untagged images.
+	superseded := runtime.Image{ID: "sha256:b2", Repository: "ghcr.io/x/app", Tag: "<none>", Digest: "sha256:d2", Size: "202MB", Created: created, Containers: 1}
+	anonymous := runtime.Image{ID: "sha256:c3", Repository: "<none>", Tag: "<none>", Size: "999B", Created: created}
 	for _, tc := range []struct {
 		flavor *cli.Flavor
 		want   []runtime.Image
 	}{
-		{cli.Docker, tagged},
-		{cli.Podman, append(append([]runtime.Image(nil), tagged...), untagged...)},
+		{cli.Docker, append(append([]runtime.Image(nil), tagged...), superseded)},
+		{cli.Podman, append(append([]runtime.Image(nil), tagged...), superseded, anonymous)},
 	} {
 		d, _ := newDriver(t, tc.flavor, mux, Options{})
 		imgs, err := d.ListImages(context.Background())
