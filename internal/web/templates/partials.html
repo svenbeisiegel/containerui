@@ -383,22 +383,23 @@
 <section id="containers" class="panel" hx-get="/partials/containers" hx-trigger="every 5s" hx-swap="outerHTML">
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
-    <thead><tr><th>Name</th><th class="wide-only">Image</th><th>State</th><th class="wide-only">Ports</th><th class="wide-only">Created</th><th class="wide-only">Up</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
+    <thead><tr><th>Name</th><th class="wide-only">Image</th><th class="wide-only">Ports</th><th class="wide-only">Created</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
     <tbody>
     {{$caps := .Caps}}{{$csrf := .CSRF}}{{$upd := .Updates}}
     {{range .Containers}}{{$c := .}}
       <tr>
-        <td><a href="/containers/{{.ID}}">{{.Name}}</a> <span class="badge {{runClass .State}}">{{.State}}</span>{{with index $upd .ID}} {{template "update_badge" (dict "C" $c "Caps" $caps "U" . "Class" "wide-only" "Text" "update")}}{{end}}
-          {{with index .Labels "com.docker.compose.project"}}{{if $caps.Compose}}<a class="tag wide-only" href="/compose/{{.}}" title="Compose project">{{.}}</a>{{else}}<span class="tag wide-only" title="Compose project">{{.}}</span>{{end}}{{end}}</td>
+        <td class="c-name"><div><a href="/containers/{{.ID}}">{{.Name}}</a></div>
+          <div class="c-tags"><span class="badge {{runClass .State}}">{{.State}}</span>
+          {{- $h := health .Status}}{{if ne $h "none"}} <span class="badge {{healthClass $h}}">{{$h}}</span>{{end}}
+          {{- with index $upd .ID}} {{template "update_badge" (dict "C" $c "Caps" $caps "U" . "Class" "wide-only" "Text" "update")}}{{end}}
+          {{- with index .Labels "com.docker.compose.project"}} {{if $caps.Compose}}<a class="tag wide-only" href="/compose/{{.}}" title="Compose project">{{.}}</a>{{else}}<span class="tag wide-only" title="Compose project">{{.}}</span>{{end}}{{end}}</div></td>
         <td class="mono wide-only">{{.Image}}</td>
-        <td>{{$h := health .Status}}<span class="badge {{healthClass $h}}">{{$h}}</span></td>
         <td class="mono small wide-only">{{.Ports}}</td>
-        <td class="wide-only" title="{{datetime .Created}}">{{ago .Created}}</td>
-        <td class="wide-only">{{upStatus .Status}}</td>
+        <td class="c-created wide-only" title="{{datetime .Created}}">{{ago .Created}}<div class="muted small">{{upStatus .Status}}</div></td>
         <td class="right">{{template "container_actions" (dict "C" . "Caps" $caps "View" "list" "CSRF" $csrf "Updates" (index $upd .ID) "Menu" true)}}</td>
       </tr>
     {{else}}
-      <tr><td colspan="7" class="empty">{{if .Err}}Could not load containers.{{else}}No containers yet. Use <em>Create container</em> to add one.{{end}}</td></tr>
+      <tr><td colspan="5" class="empty">{{if .Err}}Could not load containers.{{else}}No containers yet. Use <em>Create container</em> to add one.{{end}}</td></tr>
     {{end}}
     </tbody>
   </table></div>

@@ -479,6 +479,12 @@ tbody tr { transition: background var(--dur) var(--ease); }
 tbody tr:hover { background: color-mix(in srgb, var(--soft) 60%, transparent); }
 td a:not(.button) { font-weight: 550; }
 .right { text-align: right; }
+/* Containers table: the name alone on line 1, every tag on line 2; neither
+   wraps, so the column takes the room both need. */
+td.c-name { white-space: nowrap; }
+.c-tags { display: flex; align-items: center; gap: .3rem; margin-top: .3rem; }
+.c-tags .tag { margin-top: 0; }
+td.c-created { white-space: nowrap; }
 
 .mono, .id, pre { font-family: var(--mono); }
 .mono { font-size: .9rem; word-break: break-all; }
