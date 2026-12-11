@@ -198,41 +198,6 @@ document.addEventListener("change", function (e) {
     if (menu) setTimeout(function () { menu.open = false; }, 0);
   });
 
-  // A list page's head buttons collapse into an "Actions" drop-down on
-  // narrow screens (partials.html "head_actions_open"): the toggle opens it,
-  // an outside click or Escape closes it.
-  function closeHeads(except) {
-    document.querySelectorAll("[data-head-actions].open").forEach(function (h) {
-      if (h === except) return;
-      h.classList.remove("open");
-      var b = h.querySelector(".head-toggle");
-      if (b) b.setAttribute("aria-expanded", "false");
-    });
-  }
-  document.addEventListener("click", function (e) {
-    var head = e.target.closest && e.target.closest("[data-head-actions]");
-    closeHeads(head);
-    var toggle = e.target.closest && e.target.closest(".head-toggle");
-    if (toggle && head) {
-      var open = head.classList.toggle("open");
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      return;
-    }
-    // Picking an action closes the drop-down; the action itself still
-    // runs (the click's default and the form's submit come first).
-    if (head && head.classList.contains("open") && e.target.closest(".actions :is(a[href], button, summary)")) {
-      setTimeout(function () { closeHeads(null); }, 0);
-    }
-  });
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape" || document.querySelector(OPEN)) return;
-    var head = document.querySelector("[data-head-actions].open");
-    if (!head) return;
-    closeHeads(null);
-    var b = head.querySelector(".head-toggle");
-    if (b) b.focus();
-  });
-
   window.addEventListener("scroll", placeAll, true);
   window.addEventListener("resize", placeAll);
 
@@ -392,44 +357,107 @@ document.addEventListener("change", function (e) {
   });
 })();
 
-// Volume list: the table's checkboxes belong to the "Backup" form. Keep the
-// count, the submit button and the select-all box in step, also after htmx
-// replaced the table.
+// List tables: a checkbox per row and a select-all box in the header
+// (partials.html bulk_all / bulk_check, data-bulk="<scope>"). The page
+// head's bulk buttons (data-bulk-action="<scope>") are enabled while at
+// least one row is selected and show how many. The selection is kept by
+// value, so it survives the tables that htmx replaces while polling;
+// rows that are gone drop out of it. On the volume list the boxes also
+// belong to the "Backup" form, whose count and hints follow them.
 (function () {
-  var form = document.getElementById("volume-backup-form");
-  if (!form) return;
-  var submit = form.querySelector("[data-backup-submit]");
-  var count = form.querySelector("[data-backup-count]");
-  var inUse = form.querySelector("[data-backup-in-use]");
-  var summary = document.querySelector("[data-backup-summary]");
-  function boxes() {
-    return Array.prototype.slice.call(document.querySelectorAll('input[name="volume"][form="volume-backup-form"]'));
+  var selected = {}; // scope -> {value: true}
+  var NOUN = { containers: "container", compose: "project", images: "image", volumes: "volume", networks: "network" };
+  function boxes(scope) {
+    return Array.prototype.slice.call(document.querySelectorAll('input[data-bulk="' + scope + '"]'));
   }
-  function sync() {
-    var all = boxes();
-    var sel = all.filter(function (b) { return b.checked; });
+  function scopes() {
+    var seen = {};
+    document.querySelectorAll("[data-bulk-all], [data-bulk], [data-bulk-action]").forEach(function (el) {
+      var s = el.getAttribute("data-bulk-all") || el.getAttribute("data-bulk") || el.getAttribute("data-bulk-action");
+      if (s) seen[s] = true;
+    });
+    return Object.keys(seen);
+  }
+  function noun(scope, n) {
+    var w = NOUN[scope] || "item";
+    return n + " selected " + w + (n === 1 ? "" : "s");
+  }
+  function sync(scope) {
+    var sel = selected[scope] || (selected[scope] = {});
+    var all = boxes(scope);
+    var present = {};
+    all.forEach(function (b) {
+      present[b.value] = true;
+      b.checked = !!sel[b.value];
+    });
+    Object.keys(sel).forEach(function (v) { if (!present[v]) delete sel[v]; });
+    var n = Object.keys(sel).length;
+    var head = document.querySelector('[data-bulk-all="' + scope + '"]');
+    if (head) {
+      head.checked = all.length > 0 && n === all.length;
+      head.indeterminate = n > 0 && n < all.length;
+      head.disabled = all.length === 0;
+    }
+    document.querySelectorAll('[data-bulk-action="' + scope + '"]').forEach(function (btn) {
+      btn.disabled = n === 0;
+      count(btn, n);
+      var tpl = btn.getAttribute("data-confirm-tpl");
+      if (tpl) btn.setAttribute("hx-confirm", tpl.replace("{n}", noun(scope, n)));
+    });
+    document.querySelectorAll('[data-bulk-summary="' + scope + '"]').forEach(function (sum) {
+      sum.setAttribute("aria-disabled", n ? "false" : "true");
+      count(sum, n);
+      var d = sum.closest("details");
+      if (!n && d) d.open = false;
+    });
+    if (scope === "volumes") syncBackup(all.filter(function (b) { return b.checked; }));
+  }
+  function syncAll() { scopes().forEach(sync); }
+  // count shows how many rows a bulk button acts on, next to its label.
+  function count(btn, n) {
+    var c = btn.querySelector(".bulk-n");
+    if (!c) return;
+    c.textContent = n;
+    c.hidden = n === 0;
+  }
+
+  var form = document.getElementById("volume-backup-form");
+  function syncBackup(sel) {
+    if (!form) return;
+    var submit = form.querySelector("[data-backup-submit]");
+    var count = form.querySelector("[data-backup-count]");
+    var inUse = form.querySelector("[data-backup-in-use]");
     var busy = sel.some(function (b) { return b.hasAttribute("data-in-use"); });
     submit.disabled = sel.length === 0;
     submit.textContent = sel.length > 1 ? "Download backup of " + sel.length + " volumes" : "Download backup";
     count.textContent = sel.length === 0 ? "Select the volumes to back up in the table." :
       sel.length === 1 ? "Volume " + sel[0].value + " is selected." : sel.length + " volumes are selected; they go into one file.";
     inUse.hidden = !busy;
-    if (summary) summary.textContent = sel.length ? "Backup (" + sel.length + ")" : "Backup";
-    var head = document.querySelector("[data-select-all]");
-    if (head) {
-      head.checked = all.length > 0 && sel.length === all.length;
-      head.indeterminate = sel.length > 0 && sel.length < all.length;
-    }
   }
+
   document.addEventListener("change", function (e) {
     var t = e.target;
-    if (t.matches("[data-select-all]")) {
-      boxes().forEach(function (b) { b.checked = t.checked; });
+    var scope = t.getAttribute && (t.getAttribute("data-bulk-all") || t.getAttribute("data-bulk"));
+    if (!scope) return;
+    var sel = selected[scope] || (selected[scope] = {});
+    if (t.hasAttribute("data-bulk-all")) {
+      boxes(scope).forEach(function (b) {
+        if (t.checked) sel[b.value] = true; else delete sel[b.value];
+      });
+    } else if (t.checked) {
+      sel[t.value] = true;
+    } else {
+      delete sel[t.value];
     }
-    if (t.matches('[data-select-all], input[name="volume"][form="volume-backup-form"]')) sync();
+    sync(scope);
   });
-  document.body.addEventListener("htmx:afterSettle", sync);
-  sync();
+  // A disabled drop-down (Backup with nothing selected) does not open.
+  document.addEventListener("click", function (e) {
+    var sum = e.target.closest && e.target.closest('[data-bulk-summary][aria-disabled="true"]');
+    if (sum) e.preventDefault();
+  }, true);
+  document.body.addEventListener("htmx:afterSettle", syncAll);
+  syncAll();
 })();
 
 // Volume restore: upload the backup file with a progress bar. The server
@@ -648,4 +676,43 @@ document.addEventListener("change", function (e) {
 
   var list = document.getElementById("activity");
   if (list) list.querySelectorAll("details[open] pre.log").forEach(function (l) { l.scrollTop = l.scrollHeight; });
+})();
+
+// Page heads: every button shows its icon and its label while they all fit
+// on one row; when they would wrap, the head gets .compact and shows the
+// icons only (app.css; on phones always). A button that names nothing but
+// its label gets that label as its tooltip, shown while the label is not.
+(function () {
+  function fit(head) {
+    var bar = head.querySelector(":scope > .actions");
+    if (!bar) return;
+    head.classList.remove("compact");
+    var items = Array.prototype.filter.call(bar.children, function (el) { return el.offsetParent !== null; });
+    if (items.length < 2) return;
+    var top = items[0].offsetTop;
+    var wraps = items.some(function (el) { return Math.abs(el.offsetTop - top) > 4; }) ||
+      bar.scrollWidth > bar.clientWidth + 1;
+    if (wraps) head.classList.add("compact");
+  }
+  function tips(scope) {
+    (scope || document).querySelectorAll(".bl").forEach(function (bl) {
+      var b = bl.parentNode;
+      if (!b.hasAttribute("data-tip") && !b.hasAttribute("title")) {
+        b.setAttribute("data-tip", bl.textContent.trim());
+        b.setAttribute("data-tip-auto", "");
+      }
+    });
+  }
+  function all() {
+    document.querySelectorAll(".page-head").forEach(fit);
+    tips();
+  }
+  if (window.ResizeObserver) {
+    var ro = new ResizeObserver(function (entries) { entries.forEach(function (e) { fit(e.target); }); });
+    document.querySelectorAll(".page-head").forEach(function (h) { ro.observe(h); });
+  } else {
+    window.addEventListener("resize", all);
+  }
+  document.body.addEventListener("htmx:afterSettle", all);
+  all();
 })();

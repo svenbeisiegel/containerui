@@ -188,14 +188,22 @@ func TestPageHeaders(t *testing.T) {
 	// tables carry no title or buttons of their own.
 	for path, labels := range map[string][]string{
 		"/":           {"Refresh"},
-		"/containers": {"Create container", "Refresh"},
-		"/compose":    {"Create compose", "Refresh"},
-		"/images":     {"Pull image", "Refresh"},
-		"/volumes":    {"Prune volumes", "Create volume", "Refresh"},
-		"/networks":   {"Prune networks", "Create network", "Refresh"},
+		"/containers": {"Start", "Stop", "Restart", "Create", "Refresh"},
+		"/compose":    {"Start", "Stop", "Restart", "Create", "Refresh"},
+		"/images":     {"Delete", "Prune", "Pull", "Refresh"},
+		"/volumes":    {"Delete", "Prune", "Backup", "Create", "Refresh"},
+		"/networks":   {"Delete", "Prune", "Create", "Refresh"},
 	} {
 		body := e.do("GET", path, nil).Body.String()
 		checkHeadActions(t, path, body, labels)
+		// No "Actions" drop-down: every button is in the bar, with an icon.
+		head := detailHead(body)
+		if strings.Contains(head, "head-toggle") || strings.Contains(head, ">Actions<") {
+			t.Errorf("GET %s: the page head still has an Actions drop-down", path)
+		}
+		if n, m := strings.Count(head, `<span class="bl">`), strings.Count(head, `<svg class="icon"`); n != len(labels) || m < n {
+			t.Errorf("GET %s: %d labels and %d icons in the page head, want %d each", path, n, m, len(labels))
+		}
 		if path == "/" && strings.Contains(body, "Create container") {
 			t.Error("GET /: the dashboard still offers Create container")
 		}
@@ -254,12 +262,12 @@ func TestRowMenus(t *testing.T) {
 	e.login()
 	for path, items := range map[string][]string{
 		"/partials/containers":   {`data-menu="c-c0ffee000001"`, `aria-label="Actions for web"`, ">Stop<", ">Restart<", ">Recreate<", ">Connect<", ">Delete<"},
-		"/partials/images":       {`data-menu="i-nginx:1.27"`, "Run…", "Tag…", `<details class="row-menu-sub">`, ">Delete<"},
+		"/partials/images":       {`data-menu="i-nginx:1.27"`, ">Run<", ">Tag<", `<details class="row-menu-sub">`, ">Delete<"},
 		"/partials/volumes":      {`data-menu="v-data"`, ">Backup<", ">Delete<"},
 		"/partials/networks":     {`data-menu="n-backend"`, ">Delete<"},
 		"/partials/compose":      {`data-menu="p-shop"`, ">Edit<"},
 		"/compose/shop":          {`<details class="row-menu"`, ">Stop<"},
-		"/partials/compose/shop": {`id="compose-actions" hx-swap-oob="true"`, `id="compose-actions-menu" hx-swap-oob="true"`},
+		"/partials/compose/shop": {`id="compose-actions" hx-swap-oob="true"`},
 		"/networks/bridge":       {`<details class="row-menu"`, ">Disconnect<"},
 	} {
 		body := e.do("GET", path, nil, htmx).Body.String()
@@ -277,24 +285,23 @@ func TestRowMenus(t *testing.T) {
 			t.Errorf("GET %s: row menu without ⋮ button or panel", path)
 		}
 	}
-	// Detail pages offer the same actions as buttons in the page head (wide
-	// screens) and as an "Actions" drop-down there (narrow screens), not in
-	// the panel below it.
+	// Detail pages offer the same actions as buttons in the page head, on
+	// every screen (phones show their icons only), not in the panel below.
 	for path, items := range map[string][]string{
-		"/containers/web":    {">Stop<", ">Restart<", ">Edit<", ">Recreate<", ">Connect<", ">Download logs<", ">Delete<", `name="view" value="detail"`},
+		"/containers/web":    {">Stop<", ">Restart<", ">Edit<", ">Recreate<", ">Connect<", ">Download<", ">Delete<", `name="view" value="detail"`},
 		"/volumes/data":      {">Backup<", ">Delete<"},
 		"/networks/backend":  {">Delete<"},
 		"/compose/shop":      {">Stop<", ">Edit<", ">Down<", `name="volumes"`},
-		"/images/nginx:1.27": {">Run…<", ">Tag<", ">Delete<", `name="view" value="detail"`},
+		"/images/nginx:1.27": {">Run<", ">Tag<", ">Delete<", `name="view" value="detail"`},
 	} {
 		body := e.do("GET", path, nil).Body.String()
 		head := detailHead(body)
-		if head == "" || strings.Contains(head, `class="row-menu"`) || !strings.Contains(head, `<div class="actions wide-only"`) {
+		if head == "" || strings.Contains(head, `class="row-menu"`) || !strings.Contains(head, `<div class="actions"`) {
 			t.Errorf("GET %s: no button bar in the page head", path)
 			continue
 		}
-		if !strings.Contains(head, `<details class="row-menu head-menu narrow-only"`) || !strings.Contains(head, `>Actions</summary>`) {
-			t.Errorf("GET %s: no Actions drop-down in the page head", path)
+		if strings.Contains(head, "wide-only") || strings.Contains(head, ">Actions<") {
+			t.Errorf("GET %s: the page head still hides its buttons on phones", path)
 		}
 		for _, want := range items {
 			if !strings.Contains(head, want) {
@@ -378,8 +385,8 @@ func TestEmptyTables(t *testing.T) {
 	}
 	for path, want := range map[string]string{
 		"/partials/dashboard":  `class="empty">No containers are running.<`,
-		"/partials/containers": `<td colspan="5" class="empty">No containers yet. Use <em>Create container</em> to add one.`,
-		"/partials/images":     `<td colspan="6" class="empty">No images yet. Use <em>Pull image</em> to get one.`,
+		"/partials/containers": `<td colspan="6" class="empty">No containers yet. Use <em>Create container</em> to add one.`,
+		"/partials/images":     `<td colspan="7" class="empty">No images yet. Use <em>Pull image</em> to get one.`,
 		"/partials/volumes":    `<td colspan="7" class="empty">No volumes yet. Use <em>Create volume</em> to add one.`,
 	} {
 		body := e.do("GET", path, nil, htmx).Body.String()

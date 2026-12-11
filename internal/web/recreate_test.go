@@ -164,7 +164,7 @@ func TestImageUpdates(t *testing.T) {
 	}
 	// Update… opens a dialog with the newer images to choose from; the
 	// badge opens it too.
-	for _, want := range []string{`action="/containers/c0ffee000001/update"`, ">Update…<", `data-sheet-key="update-c0ffee000001"`, `data-sheet-open="update-c0ffee000001"`,
+	for _, want := range []string{`action="/containers/c0ffee000001/update"`, ">Update<", `data-sheet-key="update-c0ffee000001"`, `data-sheet-open="update-c0ffee000001"`,
 		`<input type="radio" name="image" value="nginx:1.28" required checked>`, `<span class="update-option-label">1.28 (minor)</span>`} {
 		if !strings.Contains(list, want) {
 			t.Errorf("container menu misses %q", want)
@@ -172,18 +172,18 @@ func TestImageUpdates(t *testing.T) {
 	}
 	// The images page offers to pull the newer images.
 	imgs := e.do("GET", "/partials/images", nil, htmx).Body.String()
-	for _, want := range []string{`name="ref" value="nginx:1.28"`, ">Pull 1.28<", `name="ref" value="alpine:latest"`, ">Update<", "Updates checked", "2 images have an update"} {
+	for _, want := range []string{`name="ref" value="nginx:1.28"`, ">Pull<", "Pull nginx:1.28, the newest", `name="ref" value="alpine:latest"`, ">Update<", "Updates checked", "2 images have an update"} {
 		if !strings.Contains(imgs, want) {
 			t.Errorf("images table misses %q", want)
 		}
 	}
 
-	// The check is a menu in the page head, left of Pull image and
+	// The check is a menu in the page head (Update), left of Pull and
 	// Refresh: the state, the pull switch (off) and Check. Image partials
 	// update only the state out of band, so an open menu stays open.
 	page := e.do("GET", "/images", nil).Body.String()
-	checkHeadActions(t, "/images", page, []string{"Check for updates", "Check", "Pull image", "Refresh"})
-	for _, want := range []string{`<details class="menu">`, "Updates checked", `<input type="checkbox" name="pull" value="true">`, "Pull new images"} {
+	checkHeadActions(t, "/images", page, []string{"Update", "Check", "Pull", "Refresh"})
+	for _, want := range []string{`<details class="menu" data-sheet-title="Check for updates">`, "Updates checked", `<input type="checkbox" name="pull" value="true">`, "Pull new images"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("images page head misses %q", want)
 		}
@@ -402,12 +402,12 @@ func TestContainerMenuByState(t *testing.T) {
 	}
 	for id, c := range map[string]struct{ has, lacks []string }{
 		"c0ffee000001": { // web, running
-			has:   []string{">Stop<", ">Restart<", ">Edit<", ">Recreate<", ">Connect<", ">Watch logs<", ">Download logs<", ">Delete<", `name="force" value="true"`},
-			lacks: []string{">Start<", ">Update…<"},
+			has:   []string{">Stop<", ">Restart<", ">Edit<", ">Recreate<", ">Connect<", ">Logs<", ">Download<", ">Delete<", `name="force" value="true"`},
+			lacks: []string{">Start<", ">Update<"},
 		},
 		"c0ffee000002": { // job, stopped
-			has:   []string{">Start<", ">Edit<", ">Recreate<", ">Download logs<", ">Delete<"},
-			lacks: []string{">Stop<", ">Restart<", ">Connect<", ">Watch logs<"},
+			has:   []string{">Start<", ">Edit<", ">Recreate<", ">Download<", ">Delete<"},
+			lacks: []string{">Stop<", ">Restart<", ">Connect<", ">Logs<"},
 		},
 	} {
 		m := menu(id)

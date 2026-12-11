@@ -4,8 +4,8 @@
 <div class="page-head">
   <div class="title-row">{{template "back_button" (printf "/volumes/%s" $v.Volume)}}<h1 class="wrap">Files of {{$v.Volume}}</h1></div>
   <div class="actions">
-    <details class="menu">
-      <summary class="button">New file</summary>
+    <details class="menu" data-sheet-title="New file">
+      <summary class="button" title="Create a new file">{{template "bl" (dict "I" "file" "L" "File")}}</summary>
       <form method="post" action="/volumes/files/{{$v.Volume}}/newfile" hx-post="/volumes/files/{{$v.Volume}}/newfile" hx-target="#volume-files" hx-swap="outerHTML" hx-disabled-elt="find button" class="menu-panel stack">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <input type="hidden" name="path" value="{{$v.Dir}}">
@@ -17,8 +17,8 @@
         <div><button type="submit" class="primary">Create file</button></div>
       </form>
     </details>
-    <details class="menu">
-      <summary class="button">New folder</summary>
+    <details class="menu" data-sheet-title="New folder">
+      <summary class="button" title="Create a new folder">{{template "bl" (dict "I" "folder" "L" "Folder")}}</summary>
       <form method="post" action="/volumes/files/{{$v.Volume}}/mkdir" hx-post="/volumes/files/{{$v.Volume}}/mkdir" hx-target="#volume-files" hx-swap="outerHTML" hx-disabled-elt="find button" class="menu-panel stack">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <input type="hidden" name="path" value="{{$v.Dir}}">
@@ -30,8 +30,8 @@
         <div><button type="submit" class="primary">Create folder</button></div>
       </form>
     </details>
-    <details class="menu">
-      <summary class="button">Upload</summary>
+    <details class="menu" data-sheet-title="Upload files">
+      <summary class="button" title="Upload files into this folder">{{template "bl" (dict "I" "upload" "L" "Upload")}}</summary>
       <form class="menu-panel stack" data-volume-file-upload data-keep-open data-url="{{$v.UploadURL}}" data-csrf="{{.CSRF}}">
         <label class="field">
           <span class="field-label">Files</span>
@@ -48,7 +48,7 @@
         <div><button type="submit" class="primary">Upload</button></div>
       </form>
     </details>
-    <a class="button" href="/volumes/files/{{$v.Volume}}{{with $v.Dir}}?path={{.}}{{end}}" hx-get="{{$v.PartialURL}}" hx-target="#volume-files" hx-swap="outerHTML">Refresh</a>
+    <a class="button" href="/volumes/files/{{$v.Volume}}{{with $v.Dir}}?path={{.}}{{end}}" hx-get="{{$v.PartialURL}}" hx-target="#volume-files" hx-swap="outerHTML" title="Reload the folder">{{template "bl" (dict "I" "refresh" "L" "Refresh")}}</a>
   </div>
 </div>
 {{template "volume_files_table" $v}}

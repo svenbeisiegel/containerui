@@ -91,11 +91,6 @@
     var menu = el.closest("details");
     var summary = menu && menu.querySelector("summary");
     if (summary) summary.focus();
-    if (summary && document.activeElement === summary) return;
-    // On phones the menu sat in a page's collapsed "Actions" drop-down.
-    var head = el.closest("[data-head-actions]");
-    var toggle = head && head.querySelector(".head-toggle");
-    if (toggle) toggle.focus();
   }
 
   var DANGER = /\b(delete|remove|discard|lost|cannot be undone|down\?|disconnect|overwrite|kill)/i;
@@ -110,7 +105,7 @@
       if (!label && el && el.getAttribute) label = el.getAttribute("data-confirm-ok") || "";
     });
     if (!label && trigger && trigger.matches && trigger.matches("button, .button")) {
-      label = trigger.textContent.replace(/…/g, "").trim();
+      label = ($(".bl", trigger) || trigger).textContent.replace(/…/g, "").trim();
     }
     var danger = !!((trigger && trigger.classList && trigger.classList.contains("danger")) ||
       (owner && owner.hasAttribute && owner.hasAttribute("data-confirm-danger")) || DANGER.test(text));
@@ -173,7 +168,7 @@
     body.appendChild(panel);
 
     var danger = summary.classList.contains("danger");
-    $("[data-sheet-title]", d).textContent = details.getAttribute("data-sheet-title") || summary.textContent.replace(/[…▾]/g, "").trim();
+    $("[data-sheet-title]", d).textContent = details.getAttribute("data-sheet-title") || ($(".bl", summary) || summary).textContent.replace(/[…▾]/g, "").trim();
     d.classList.toggle("danger", danger);
     var form = panel.matches("form") ? panel : $("form", panel);
     var question = form && form.getAttribute("hx-confirm");
@@ -205,13 +200,6 @@
     if (rowMenu) rowMenu.open = false;
     details.classList.add("in-sheet");
     sheetHome = { details: details, panel: panel, marker: marker, added: added, back: back };
-    // A phone's "Actions" drop-down that held the menu closes.
-    var head = details.closest("[data-head-actions]");
-    if (head) {
-      head.classList.remove("open");
-      var t = $(".head-toggle", head);
-      if (t) t.setAttribute("aria-expanded", "false");
-    }
     hideTip();
     d.showModal();
     var field = $("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([disabled]), select, textarea", panel);
@@ -354,6 +342,9 @@
     if (el.matches("summary") && el.parentNode.open) return;
     var label = el.querySelector(".nav-label");
     if (label && label.offsetWidth > 0 && !el.getAttribute("data-tip-own")) return;
+    // A button's label as its tooltip only while the label is hidden.
+    var bl = el.hasAttribute("data-tip-auto") && el.querySelector(".bl");
+    if (bl && bl.offsetWidth > 1) return;
     if (!tip) {
       tip = document.createElement("div");
       tip.id = "cui-tooltip";

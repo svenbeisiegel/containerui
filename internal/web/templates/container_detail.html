@@ -2,8 +2,7 @@
 {{$v := .Data}}{{$i := $v.Info}}
 <div class="page-head">
   <div class="title-row">{{template "back_button" "/containers"}}<h1 class="wrap">{{if $v.Container}}{{$v.Container.Name}}{{else}}{{$v.ID}}{{end}}</h1></div>
-  {{with $v.Container}}{{template "container_actions" (dict "C" . "Caps" $v.Caps "View" "detail" "CSRF" $v.CSRF "Updates" $v.Updates "Menu" false)}}
-  {{template "container_actions" (dict "C" . "Caps" $v.Caps "View" "detail" "CSRF" $v.CSRF "Updates" $v.Updates "Menu" true "Head" true)}}{{end}}
+  {{with $v.Container}}{{template "container_actions" (dict "C" . "Caps" $v.Caps "View" "detail" "CSRF" $v.CSRF "Updates" $v.Updates "Menu" false)}}{{end}}
 </div>
 {{if $v.Err}}<div class="flash error">{{$v.Err}}</div>{{end}}
 {{with $v.Job}}{{template "recreate_job" .}}{{end}}

@@ -2,8 +2,7 @@
 {{$v := .Data}}
 <div class="page-head">
   <div class="title-row">{{template "back_button" "/volumes"}}<h1 class="wrap">{{$v.Name}}</h1></div>
-  {{with $v.Volume}}{{template "volume_actions" (dict "V" . "View" "detail" "CSRF" $v.CSRF "Backup" $v.Backup "Files" $v.Files)}}
-  {{template "volume_actions" (dict "V" . "View" "detail" "CSRF" $v.CSRF "Backup" $v.Backup "Files" $v.Files "Menu" true "Head" true)}}{{end}}
+  {{with $v.Volume}}{{template "volume_actions" (dict "V" . "View" "detail" "CSRF" $v.CSRF "Backup" $v.Backup "Files" $v.Files)}}{{end}}
 </div>
 {{if $v.Err}}<div class="flash error">{{$v.Err}}</div>{{end}}
 {{with $v.Volume}}

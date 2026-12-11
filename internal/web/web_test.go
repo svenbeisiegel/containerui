@@ -247,7 +247,7 @@ func TestPagesRender(t *testing.T) {
 		"/containers/new/scratch":  {`name="image"`, "alpine:latest", "bridge"},
 		"/containers/new?image=x":  {`value="x"`},
 		"/containers/c0ffee000001": {"Inspect", "nginx:1.27", "Restart"},
-		"/images":                  {`href="/images/pull"`, "alpine", "nginx", "Tag…", `class="badge ok wide-only" title="In use by`, "Warning: this image is in use"},
+		"/images":                  {`href="/images/pull"`, "alpine", "nginx", ">Tag<", `class="badge ok wide-only" title="In use by`, "Warning: this image is in use"},
 		"/images/pull":             {"Pull Image", `action="/images/pull"`, `name="ref"`, "Events → Activity"},
 		"/partials/images":         {`id="images"`},
 		"/partials/activity":       {`id="activity"`},
@@ -499,7 +499,7 @@ func TestImagePrune(t *testing.T) {
 	e.login()
 	e.rt.AddImage(runtime.Image{ID: "sha256:ccc333", Repository: "busybox", Tag: "1", Size: "1MB"})
 	page := e.do("GET", "/images", nil).Body.String()
-	checkHeadActions(t, "/images", page, []string{"Prune images", "Prune images", "Pull image", "Refresh"})
+	checkHeadActions(t, "/images", page, []string{"Prune", "Prune", "Pull", "Refresh"})
 	w := e.post("/images/prune", nil, htmx)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `id="images"`) || strings.Contains(w.Body.String(), "busybox") {
 		t.Fatalf("prune = %d\n%s", w.Code, w.Body.String())

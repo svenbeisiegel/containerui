@@ -2,8 +2,7 @@
 {{$v := .Data}}{{$i := $v.Info}}{{$u := $v.Update}}
 <div class="page-head">
   <div class="title-row">{{template "back_button" "/images"}}<h1 class="wrap mono-title">{{$v.Ref}}</h1></div>
-  {{with $v.Image}}{{template "image_actions" (dict "I" . "U" $u "Caps" $v.Caps "CSRF" $v.CSRF "View" "detail" "Menu" false)}}
-  {{template "image_actions" (dict "I" . "U" $u "Caps" $v.Caps "CSRF" $v.CSRF "View" "detail" "Menu" true "Head" true)}}{{end}}
+  {{with $v.Image}}{{template "image_actions" (dict "I" . "U" $u "Caps" $v.Caps "CSRF" $v.CSRF "View" "detail" "Menu" false)}}{{end}}
 </div>
 {{if $v.Err}}<div class="flash error">{{$v.Err}}</div>{{end}}
 

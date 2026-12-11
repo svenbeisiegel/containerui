@@ -1,7 +1,11 @@
 {{define "content"}}
 <h1 class="sr-only">Containers</h1>
 <div class="page-head">
-  {{template "head_actions_open"}}<a class="button primary" href="/containers/new">Create container</a>{{template "refresh_button" (dict "Href" "/containers" "Get" "/partials/containers" "Target" "#containers")}}{{template "head_actions_close"}}
+  {{template "head_actions_open"}}
+    {{template "bulk_button" (dict "Scope" "containers" "URL" "/bulk/containers/start" "Label" "Start" "Icon" "start")}}
+    {{template "bulk_button" (dict "Scope" "containers" "URL" "/bulk/containers/stop" "Label" "Stop" "Icon" "stop")}}
+    {{if .Caps.Restart}}{{template "bulk_button" (dict "Scope" "containers" "URL" "/bulk/containers/restart" "Label" "Restart" "Icon" "restart")}}{{end}}
+    <a class="button primary" href="/containers/new" title="Create a container">{{template "bl" (dict "I" "create" "L" "Create")}}</a>{{template "refresh_button" (dict "Href" "/containers" "Get" "/partials/containers" "Target" "#containers")}}{{template "head_actions_close"}}
 </div>
 {{template "containers_table" .Data}}
 {{end}}

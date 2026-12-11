@@ -1,7 +1,11 @@
 {{define "content"}}
 <h1 class="sr-only">Compose</h1>
 <div class="page-head">
-  {{template "head_actions_open"}}<a class="button primary" href="/compose/new">Create compose</a>{{template "refresh_button" (dict "Href" "/compose" "Get" "/partials/compose" "Target" "#compose")}}{{template "head_actions_close"}}
+  {{template "head_actions_open"}}
+    {{template "bulk_button" (dict "Scope" "compose" "URL" "/bulk/compose/start" "Label" "Start" "Icon" "start")}}
+    {{template "bulk_button" (dict "Scope" "compose" "URL" "/bulk/compose/stop" "Label" "Stop" "Icon" "stop")}}
+    {{template "bulk_button" (dict "Scope" "compose" "URL" "/bulk/compose/restart" "Label" "Restart" "Icon" "restart")}}
+    <a class="button primary" href="/compose/new" title="Create a compose project">{{template "bl" (dict "I" "create" "L" "Create")}}</a>{{template "refresh_button" (dict "Href" "/compose" "Get" "/partials/compose" "Target" "#compose")}}{{template "head_actions_close"}}
 </div>
 {{template "compose_table" .Data.List}}
 {{end}}

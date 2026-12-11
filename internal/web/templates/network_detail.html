@@ -2,8 +2,7 @@
 {{$v := .Data}}
 <div class="page-head">
   <div class="title-row">{{template "back_button" "/networks"}}<h1 class="wrap">{{$v.Name}}</h1></div>
-  {{with $v.Network}}{{if not .Predefined}}{{template "network_actions" (dict "N" . "View" "detail" "CSRF" $v.CSRF)}}
-  {{template "network_actions" (dict "N" . "View" "detail" "CSRF" $v.CSRF "Menu" true "Head" true)}}{{end}}{{end}}
+  {{with $v.Network}}{{if not .Predefined}}{{template "network_actions" (dict "N" . "View" "detail" "CSRF" $v.CSRF)}}{{end}}{{end}}
 </div>
 {{if $v.Err}}<div class="flash error">{{$v.Err}}</div>{{end}}
 {{with $v.Network}}

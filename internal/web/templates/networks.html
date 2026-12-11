@@ -2,12 +2,13 @@
 <h1 class="sr-only">Networks</h1>
 <div class="page-head">
   {{template "head_actions_open"}}
+    {{template "bulk_button" (dict "Scope" "networks" "URL" "/bulk/networks/delete" "Label" "Delete" "Icon" "delete" "Class" "danger" "Confirm" "Delete {n}? Built-in networks and networks with connected containers are kept.")}}
     <form method="post" action="/networks/prune" hx-post="/networks/prune" hx-target="#networks" hx-swap="outerHTML" hx-disabled-elt="find button"
           hx-confirm="Remove all custom networks that no container is connected to? The runtime's own networks are kept.">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <button type="submit" class="danger" title="Removes custom networks that no container is connected to">Prune networks</button>
+      <button type="submit" class="danger" title="Remove custom networks that no container is connected to">{{template "bl" (dict "I" "prune" "L" "Prune")}}</button>
     </form>
-    <a class="button primary" href="/networks/new">Create network</a>
+    <a class="button primary" href="/networks/new" title="Create a network">{{template "bl" (dict "I" "create" "L" "Create")}}</a>
     {{template "refresh_button" (dict "Href" "/networks" "Get" "/partials/networks" "Target" "#networks")}}
   {{template "head_actions_close"}}
 </div>

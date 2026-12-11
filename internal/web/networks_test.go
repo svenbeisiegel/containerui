@@ -27,7 +27,7 @@ func TestNetworkPagesRender(t *testing.T) {
 	e := newEnv(t)
 	e.login()
 	pages := map[string][]string{
-		"/networks":                {`href="/networks/new"`, "Prune networks", `href="/networks/backend"`, "built-in", `href="/containers/shop-web-1"`},
+		"/networks":                {`href="/networks/new"`, ">Prune<", `href="/networks/backend"`, "built-in", `href="/containers/shop-web-1"`},
 		"/networks/new":            {"Create Network", `action="/networks"`, "macvlan", "--ipv6"},
 		"/partials/activity":       {`id="activity"`, "No recent activity."},
 		"/partials/networks":       {`id="networks"`, "backend"},

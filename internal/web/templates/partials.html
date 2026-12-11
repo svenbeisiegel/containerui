@@ -90,20 +90,63 @@
 {{- else if eq . "check"}}<circle cx="12" cy="12" r="9"/><path d="m8.2 12.2 2.6 2.6 5-5.2"/>
 {{- else if eq . "error"}}<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>
 {{- else if eq . "info"}}<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>
+{{- else if eq . "create"}}<path d="M12 5v14M5 12h14"/>
+{{- else if eq . "prune"}}<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.6 20 17M8.2 16.4 20 7M13 12l.01 0"/>
+{{- else if eq . "delete"}}<path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l.9 13a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-13M10 10.5v6.5M14 10.5v6.5"/>
+{{- else if eq . "start"}}<path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11.2-7.2a.8.8 0 0 0 0-1.4L8.2 4.1a.8.8 0 0 0-1.2.7z"/>
+{{- else if eq . "stop"}}<rect x="5.5" y="5.5" width="13" height="13" rx="2"/>
+{{- else if eq . "restart"}}<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5V8H8"/><path d="m10.5 9 4 3-4 3z"/>
+{{- else if eq . "refresh"}}<path d="M20.5 11A8.5 8.5 0 0 0 5.6 6.2L3.5 8.3"/><path d="M3.5 3.8v4.5H8"/><path d="M3.5 13a8.5 8.5 0 0 0 14.9 4.8l2.1-2.1"/><path d="M20.5 20.2v-4.5H16"/>
+{{- else if eq . "update"}}<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9M8 11.2l4-4 4 4"/>
+{{- else if eq . "pull"}}<path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 15.5v3A2 2 0 0 0 6 20.5h12a2 2 0 0 0 2-2v-3"/>
+{{- else if eq . "upload"}}<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15.5v3A2 2 0 0 0 6 20.5h12a2 2 0 0 0 2-2v-3"/>
+{{- else if eq . "backup"}}<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/>
+{{- else if eq . "edit"}}<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>
+{{- else if eq . "recreate"}}<path d="M4 9a8.5 8.5 0 0 1 15-2.5M20 15a8.5 8.5 0 0 1-15 2.5"/><path d="M19.5 3v4h-4M4.5 21v-4h4"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/>
+{{- else if eq . "connect"}}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9.5 3 2.5-3 2.5M12.5 15H17"/>
+{{- else if eq . "attach"}}<path d="M9 7V3M15 7V3"/><path d="M6.5 7h11v4a5.5 5.5 0 0 1-11 0V7z"/><path d="M12 16.5V21"/>
+{{- else if eq . "logs"}}<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 15.5h6M9 9h2"/>
+{{- else if eq . "download"}}<path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M5 20.5h14"/>
+{{- else if eq . "tag"}}<path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.4 7.4a1.5 1.5 0 0 1 0 2.1l-7.2 7.2a1.5 1.5 0 0 1-2.1 0l-7.6-7.4a1 1 0 0 1-.3-.5z"/><circle cx="8" cy="8" r="1.4"/>
+{{- else if eq . "run"}}<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/>
+{{- else if eq . "deploy"}}<path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.6 1.5A4 4 0 0 1 17 18"/><path d="M12 20.5V12M9 15l3-3 3 3"/>
+{{- else if eq . "down"}}<path d="M12 3.5v9"/><path d="M7.2 6.2a7.5 7.5 0 1 0 9.6 0"/>
+{{- else if eq . "files"}}<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>
+{{- else if eq . "file"}}<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v6M9 14h6"/>
+{{- else if eq . "folder"}}<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 10.5v5M9.5 13h5"/>
+{{- else if eq . "rename"}}<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13 20h7"/>
+{{- else if eq . "open"}}<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 19V7.5A1.5 1.5 0 0 1 5.5 6H10"/>
 {{- else if eq . "empty"}}<path d="M3 13.5 5.8 6a2 2 0 0 1 1.9-1.3h8.6A2 2 0 0 1 18.2 6l2.8 7.5V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4.5z"/><path d="M3 13.5h5l1.5 2.5h5l1.5-2.5h5"/>
 {{- end}}</svg>{{end}}
 
+{{/* bl: a button's content, its icon and its one-word label (dict: I, L).
+     The label is hidden on phones and where a page head's buttons do not
+     fit on one row (app.css .bl, app.js "compact"); the icon stays. */}}
+{{define "bl"}}{{template "icon" .I}}<span class="bl">{{.L}}</span>{{end}}
+
 {{/* refresh_button expects dict: Href (the page, without htmx), Get (the
      table partial), Target (its id). Always the last page-head action. */}}
-{{define "refresh_button"}}<a class="button" href="{{.Href}}" hx-get="{{.Get}}" hx-target="{{.Target}}" hx-swap="outerHTML">Refresh</a>{{end}}
+{{/* Multiselect in list tables (bulk.go, app.js): bulk_all is the header
+     cell with the select-all box of a table, bulk_check a row's box; both
+     expect dict: Scope (the table's section id), and for bulk_check Name
+     (the posted field), Value and Label. bulk_button is a page head button
+     acting on the selected rows: disabled until a row is selected; app.js
+     shows the number selected in its .bulk-n. It expects dict: Scope, URL,
+     Label, Icon, optional Class and Confirm ("{n}" is
+     replaced by the number of selected rows). */}}
+{{define "bulk_all"}}<th class="check"><input type="checkbox" data-bulk-all="{{.Scope}}" aria-label="Select all {{.Scope}}" title="Select all"></th>{{end}}
+{{define "bulk_check"}}<td class="check"><input type="checkbox" name="{{.Name}}" value="{{.Value}}" data-bulk="{{.Scope}}" aria-label="Select {{.Label}}"></td>{{end}}
+{{define "bulk_button"}}<button type="button"{{with .Class}} class="{{.}}"{{end}} disabled data-bulk-action="{{.Scope}}" data-label="{{.Label}}"
+  hx-post="{{.URL}}" hx-include="#{{.Scope}} input[data-bulk='{{.Scope}}']:checked" hx-target="#{{.Scope}}" hx-swap="outerHTML"
+  {{- with .Confirm}} hx-confirm="{{.}}" data-confirm-tpl="{{.}}" data-confirm-ok="{{$.Label}}"{{end}} title="{{.Label}} the selected {{if eq .Scope "compose"}}projects{{else}}{{.Scope}}{{end}}">{{template "bl" (dict "I" .Icon "L" .Label)}}<span class="bulk-n" hidden></span></button>{{end}}
 
-{{/* head_actions_open/close wrap the buttons in a list page's head: a
-     button bar on wide screens, an "Actions" drop-down on narrow ones
-     (app.css .head-actions, app.js toggles .open). */}}
-{{define "head_actions_open"}}<div class="head-actions" data-head-actions>
-  <button type="button" class="button labeled head-toggle" aria-expanded="false" aria-haspopup="true">Actions</button>
-  <div class="actions">{{end}}
-{{define "head_actions_close"}}</div></div>{{end}}
+{{define "refresh_button"}}<a class="button" href="{{.Href}}" hx-get="{{.Get}}" hx-target="{{.Target}}" hx-swap="outerHTML" title="Reload the list">{{template "bl" (dict "I" "refresh" "L" "Refresh")}}</a>{{end}}
+
+{{/* head_actions_open/close wrap the buttons in a list page's head: one
+     bar, always shown; the buttons show only their icons on phones and
+     where the bar does not fit on one row (app.js "compact"). */}}
+{{define "head_actions_open"}}<div class="actions head-actions">{{end}}
+{{define "head_actions_close"}}</div>{{end}}
 
 {{/* back_button: the first item of a sub-page's title row; expects the href. */}}
 {{define "back_button"}}<a class="button icon-only" href="{{.}}" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19 12H5M11 18l-6-6 6-6"/></svg></a>{{end}}
@@ -112,30 +155,26 @@
      (app.js positions the panel, closes it on an outside click and keeps
      it open across table refreshes by data-menu). The action templates
      take Menu to render so instead of a button row. row_menu_open expects
-     dict: Key (unique on the page), Name (for the label); optional Head
-     (an "Actions" drop-down button instead of the ⋮: the narrow-screen copy
-     of a detail page's actions, see head_menu), ID and OOB. */}}
-{{define "row_menu_open"}}<details class="row-menu{{if .Head}} head-menu narrow-only{{end}}" data-menu="{{.Key}}"{{with .ID}} id="{{.}}"{{end}}{{if .OOB}} hx-swap-oob="true"{{end}}>
-  {{if .Head}}<summary class="button labeled" aria-label="Actions for {{.Name}}">Actions</summary>
-  {{else}}<summary class="button kebab" aria-label="Actions for {{.Name}}" title="Actions">{{template "kebab_icon"}}</summary>{{end}}
+     dict: Key (unique on the page), Name (for the label). */}}
+{{define "row_menu_open"}}<details class="row-menu" data-menu="{{.Key}}">
+  <summary class="button kebab" aria-label="Actions for {{.Name}}" title="Actions">{{template "kebab_icon"}}</summary>
   <div class="row-menu-panel">{{end}}
 {{define "row_menu_close"}}</div></details>{{end}}
 
 {{/* The actions of a list row and of its detail page come from one
      template, rendered as the row's ⋮ menu (Menu true) or as the button
-     bar in the detail page's head (Menu false). A detail page renders both:
-     the bar (wide screens only) and, with Menu and Head, the same actions as
-     an "Actions" drop-down (narrow screens only). actions_open expects dict:
-     Menu, Key and Name (for the row menu), optional Head, ID (of the bar);
+     bar in the detail page's head (Menu false). Every button shows an icon
+     and a one-word label (template "bl"). actions_open expects dict: Menu,
+     Key and Name (for the row menu), optional ID (of the bar);
      actions_close, actions_sep and actions_sub_close expect Menu.
-     actions_sub_open opens an inline expander (Tag, Update) that is a
-     drop-down in the head; it expects dict: Menu, Label, optional Class
-     and Title. */}}
-{{define "actions_open"}}{{if .Menu}}{{template "row_menu_open" (dict "Key" .Key "Name" .Name "Head" .Head)}}{{else}}<div class="actions wide-only"{{with .ID}} id="{{.}}"{{end}}>{{end}}{{end}}
+     actions_sub_open opens an inline expander (Tag) that is a drop-down
+     in the head; it expects dict: Menu, Label, Icon, optional Class and
+     Title. */}}
+{{define "actions_open"}}{{if .Menu}}{{template "row_menu_open" (dict "Key" .Key "Name" .Name)}}{{else}}<div class="actions"{{with .ID}} id="{{.}}"{{end}}>{{end}}{{end}}
 {{define "actions_close"}}{{if .}}{{template "row_menu_close"}}{{else}}</div>{{end}}{{end}}
 {{define "actions_sep"}}{{if .}}<hr class="row-menu-sep">{{end}}{{end}}
 {{define "actions_sub_open"}}<details class="{{if .Menu}}row-menu-sub{{else}}menu{{end}}">
-  <summary class="button{{with .Class}} {{.}}{{end}}"{{with .Title}} title="{{.}}"{{end}}>{{.Label}}{{if .Menu}}…{{end}}</summary>
+  <summary class="button{{with .Class}} {{.}}{{end}}"{{with .Title}} title="{{.}}"{{end}}>{{template "bl" (dict "I" .Icon "L" .Label)}}</summary>
   {{if not .Menu}}<div class="menu-panel">{{end}}{{end}}
 {{define "actions_sub_close"}}{{if not .}}</div>{{end}}</details>{{end}}
 {{/* container_list: a short table of containers on a detail page; expects
@@ -289,7 +328,7 @@
 {{$running := $c.State.IsRunning}}
 {{$recreate := and $caps.Inspect (not (index $c.Labels "com.docker.compose.project"))}}
 {{$menu := .Menu}}
-{{template "actions_open" (dict "Menu" $menu "Head" .Head "Key" (printf "c-%s" $c.ID) "Name" $c.Name)}}
+{{template "actions_open" (dict "Menu" $menu "Key" (printf "c-%s" $c.ID) "Name" $c.Name)}}
   {{if $running}}
     {{template "container_action" (dict "P" . "Act" "stop" "Label" "Stop" "Class" "" "Confirm" "" "Force" false)}}
     {{if $caps.Restart}}{{template "container_action" (dict "P" . "Act" "restart" "Label" "Restart" "Class" "" "Confirm" "" "Force" false)}}{{end}}
@@ -298,23 +337,23 @@
   {{end}}
   {{if $recreate}}
   {{template "actions_sep" $menu}}
-  <a class="button" href="/containers/{{$c.ID}}/edit">Edit</a>
+  <a class="button" href="/containers/{{$c.ID}}/edit" title="Change the container's settings">{{template "bl" (dict "I" "edit" "L" "Edit")}}</a>
   {{$pull := or (index $c.Labels "containerui.pull") "missing"}}
   <form method="post" action="/containers/{{$c.ID}}/recreate" hx-post="/containers/{{$c.ID}}/recreate" {{if eq .View "list"}}hx-target="#containers" hx-swap="outerHTML"{{else}}hx-swap="none"{{end}} hx-disabled-elt="find button"
         hx-confirm="Recreate container {{$c.Name}}? It is stopped, removed and created again with the same settings; volumes are kept. {{if eq $pull "always"}}Pull policy always: {{$c.Image}} is pulled first.{{else if eq $pull "never"}}Pull policy never: the local image is used.{{else}}Pull policy missing: the local image is used, pulled only if it is gone.{{end}}">
     <input type="hidden" name="csrf" value="{{$csrf}}">
     <input type="hidden" name="view" value="{{.View}}">
-    <button type="submit" title="Stop, remove and create the container again (pull policy {{$pull}})">Recreate</button>
+    <button type="submit" title="Stop, remove and create the container again (pull policy {{$pull}})">{{template "bl" (dict "I" "recreate" "L" "Recreate")}}</button>
   </form>
   {{if and $caps.Pull .Updates}}{{template "container_update" .}}{{end}}
   {{end}}
   {{if or (and $running $caps.Terminal) $caps.Attach $caps.Logs}}
   {{template "actions_sep" $menu}}
-  {{if and $running $caps.Terminal}}<a class="button" href="/containers/{{$c.ID}}/terminal" target="_blank" rel="noopener" title="Open a shell in the container">Connect</a>{{end}}
-  {{if $caps.Attach}}<a class="button" href="/containers/{{$c.ID}}/attach" target="_blank" rel="noopener" title="Attach to the container's main process">Attach</a>{{end}}
+  {{if and $running $caps.Terminal}}<a class="button" href="/containers/{{$c.ID}}/terminal" target="_blank" rel="noopener" title="Open a shell in the container">{{template "bl" (dict "I" "connect" "L" "Connect")}}</a>{{end}}
+  {{if $caps.Attach}}<a class="button" href="/containers/{{$c.ID}}/attach" target="_blank" rel="noopener" title="Attach to the container's main process">{{template "bl" (dict "I" "attach" "L" "Attach")}}</a>{{end}}
   {{if $caps.Logs}}
-  {{if $running}}<a class="button" href="/containers/{{$c.ID}}/logs/watch" target="_blank" rel="noopener">Watch logs</a>{{end}}
-  <a class="button" href="/containers/{{$c.ID}}/logs/download" download>Download logs</a>
+  {{if $running}}<a class="button" href="/containers/{{$c.ID}}/logs/watch" target="_blank" rel="noopener" title="Watch the logs live">{{template "bl" (dict "I" "logs" "L" "Logs")}}</a>{{end}}
+  <a class="button" href="/containers/{{$c.ID}}/logs/download" download title="Download the logs">{{template "bl" (dict "I" "download" "L" "Download")}}</a>
   {{end}}
   {{end}}
   {{template "actions_sep" $menu}}
@@ -329,7 +368,7 @@
      "update" badges open it too (data-sheet-open = data-sheet-key). */}}
 {{define "container_update"}}{{$c := .C}}
 <details class="{{if .Menu}}row-menu-sub{{else}}menu{{end}}" data-sheet data-sheet-key="update-{{$c.ID}}" data-sheet-title="Update {{$c.Name}}">
-  <summary class="button primary" title="A newer image is available">Update{{if .Menu}}…{{end}}</summary>
+  <summary class="button primary" title="A newer image is available">{{template "bl" (dict "I" "update" "L" "Update")}}</summary>
   <div class="menu-panel">
     <form class="update-form" method="post" action="/containers/{{$c.ID}}/update" hx-post="/containers/{{$c.ID}}/update" {{if eq .View "list"}}hx-target="#containers" hx-swap="outerHTML"{{else}}hx-swap="none"{{end}} hx-disabled-elt="find button"
           hx-confirm="Update container {{$c.Name}} to a newer image? It is recreated with the same settings; volumes are kept.">
@@ -375,7 +414,7 @@
   <input type="hidden" name="view" value="{{.P.View}}">
   {{if .Force}}<input type="hidden" name="force" value="true">{{end}}
   {{with .P.Return}}<input type="hidden" name="return" value="{{.}}">{{end}}
-  <button type="submit" {{if .Class}}class="{{.Class}}"{{end}}>{{.Label}}</button>
+  <button type="submit" {{if .Class}}class="{{.Class}}"{{end}}>{{template "bl" (dict "I" (or (and (eq .Act "up") "deploy") .Act) "L" .Label)}}</button>
 </form>
 {{end}}
 
@@ -383,11 +422,12 @@
 <section id="containers" class="panel" hx-get="/partials/containers" hx-trigger="every 5s" hx-swap="outerHTML">
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
-    <thead><tr><th>Name</th><th class="wide-only">Image</th><th class="wide-only">Ports</th><th class="wide-only">Created</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
+    <thead><tr>{{template "bulk_all" (dict "Scope" "containers")}}<th>Name</th><th class="wide-only">Image</th><th class="wide-only">Ports</th><th class="wide-only">Created</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
     <tbody>
     {{$caps := .Caps}}{{$csrf := .CSRF}}{{$upd := .Updates}}{{$refs := .ImageRefs}}
     {{range .Containers}}{{$c := .}}
       <tr>
+        {{template "bulk_check" (dict "Scope" "containers" "Name" "id" "Value" .ID "Label" .Name)}}
         <td class="name-cell"><div><a href="/containers/{{.ID}}">{{.Name}}</a></div>
           <div class="row-tags"><span class="badge {{runClass .State}}">{{.State}}</span>
           {{- $h := health .Status}}{{if ne $h "none"}} <span class="badge {{healthClass $h}}">{{$h}}</span>{{end}}
@@ -399,7 +439,7 @@
         <td class="right">{{template "container_actions" (dict "C" . "Caps" $caps "View" "list" "CSRF" $csrf "Updates" (index $upd .ID) "Menu" true)}}</td>
       </tr>
     {{else}}
-      <tr><td colspan="5" class="empty">{{if .Err}}Could not load containers.{{else}}No containers yet. Use <em>Create container</em> to add one.{{end}}</td></tr>
+      <tr><td colspan="6" class="empty">{{if .Err}}Could not load containers.{{else}}No containers yet. Use <em>Create container</em> to add one.{{end}}</td></tr>
     {{end}}
     </tbody>
   </table></div>
@@ -413,14 +453,14 @@
      "detail": redirect), Menu. */}}
 {{define "image_actions"}}
 {{$i := .I}}{{$u := .U}}{{$caps := .Caps}}{{$csrf := .CSRF}}{{$menu := .Menu}}{{$list := eq .View "list"}}
-{{template "actions_open" (dict "Menu" $menu "Head" .Head "Key" (printf "i-%s" $i.Ref) "Name" $i.Ref)}}
+{{template "actions_open" (dict "Menu" $menu "Key" (printf "i-%s" $i.Ref) "Name" $i.Ref)}}
   {{if and $u.Available $caps.Pull}}
-  {{if $u.DigestChanged}}{{template "image_update" (dict "Ref" $u.Ref "Label" "Update" "Title" (printf "Pull the newer image for %s" $u.Ref) "CSRF" $csrf)}}{{end}}
-  {{with $u.NewerTags}}{{$t := index . 0}}{{template "image_update" (dict "Ref" (printf "%s:%s" $u.Repo $t.Name) "Label" (printf "Pull %s" $t.Name) "Title" (printf "Pull %s:%s, the newest %s version" $u.Repo $t.Name $t.Kind) "CSRF" $csrf)}}{{end}}
+  {{if $u.DigestChanged}}{{template "image_update" (dict "Ref" $u.Ref "Label" "Update" "Icon" "update" "Title" (printf "Pull the newer image for %s" $u.Ref) "CSRF" $csrf)}}{{end}}
+  {{with $u.NewerTags}}{{$t := index . 0}}{{template "image_update" (dict "Ref" (printf "%s:%s" $u.Repo $t.Name) "Label" "Pull" "Icon" "pull" "Title" (printf "Pull %s:%s, the newest %s version" $u.Repo $t.Name $t.Kind) "CSRF" $csrf)}}{{end}}
   {{end}}
-  <a class="button" href="/containers/new?image={{$i.Ref}}">Run…</a>
+  <a class="button" href="/containers/new?image={{$i.Ref}}" title="Create a container from this image">{{template "bl" (dict "I" "run" "L" "Run")}}</a>
   {{if $caps.Tag}}
-  {{template "actions_sub_open" (dict "Menu" $menu "Label" "Tag" "Title" "Add another name for this image")}}
+  {{template "actions_sub_open" (dict "Menu" $menu "Label" "Tag" "Icon" "tag" "Title" "Add another name for this image")}}
     <form class="tag-form" method="post" action="/images/tag" hx-post="/images/tag" {{if $list}}hx-target="#images" hx-swap="outerHTML"{{else}}hx-swap="none"{{end}}>
       <input type="hidden" name="csrf" value="{{$csrf}}">
       <input type="hidden" name="source" value="{{$i.Ref}}">
@@ -436,7 +476,7 @@
     <input type="hidden" name="ref" value="{{$i.Ref}}">
     <input type="hidden" name="view" value="{{.View}}">
     {{if $i.Containers}}<input type="hidden" name="force" value="true">{{end}}
-    <button type="submit" class="danger">Delete</button>
+    <button type="submit" class="danger">{{template "bl" (dict "I" "delete" "L" "Delete")}}</button>
   </form>
 {{template "actions_close" $menu}}
 {{end}}
@@ -445,12 +485,13 @@
 <section id="images" class="panel" hx-get="/partials/images" hx-trigger="images-changed from:body{{if and .Scan .Scan.Scanning}}, every 2s{{end}}" hx-swap="outerHTML">
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
-    <thead><tr><th><span class="wide-only">Repository</span><span class="narrow-only">Image</span></th><th>Tag</th><th class="wide-only">ID</th><th class="wide-only">Size</th><th class="wide-only">Created</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
+    <thead><tr>{{template "bulk_all" (dict "Scope" "images")}}<th><span class="wide-only">Repository</span><span class="narrow-only">Image</span></th><th>Tag</th><th class="wide-only">ID</th><th class="wide-only">Size</th><th class="wide-only">Created</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
     <tbody>
     {{$caps := .Caps}}{{$csrf := .CSRF}}{{$upd := .Updates}}
     {{range .Images}}
       {{$u := index $upd .Ref}}
       <tr>
+        {{template "bulk_check" (dict "Scope" "images" "Name" "ref" "Value" .Ref "Label" .Ref)}}
         <td class="name-cell mono"><div><a href="/images/{{.Ref}}" title="{{.Repository}}"><span class="wide-only">{{.Repository}}</span><span class="narrow-only">{{imageName .Repository}}</span></a></div>
           <div class="row-tags">{{if .InUse}}<span class="badge ok wide-only" title="In use by {{.InUse}} container(s)">used</span>{{else}}<span class="badge wide-only" title="No container was created from this image">unused</span>{{end}}
           {{- if .Superseded}} <span class="badge" title="No tag points to this image any more{{with index $.CurrentTags .Repository}}. Now: {{.}}{{end}}">superseded</span>{{end}}
@@ -466,7 +507,7 @@
         </td>
       </tr>
     {{else}}
-      <tr><td colspan="6" class="empty">{{if .Err}}Could not load images.{{else}}No images yet.{{if .Caps.Pull}} Use <em>Pull image</em> to get one.{{end}}{{end}}</td></tr>
+      <tr><td colspan="7" class="empty">{{if .Err}}Could not load images.{{else}}No images yet.{{if .Caps.Pull}} Use <em>Pull image</em> to get one.{{end}}{{end}}</td></tr>
     {{end}}
     </tbody>
   </table></div>
@@ -480,8 +521,8 @@
      so the menu stays open while a check runs. */}}
 {{define "images_scan"}}
 {{with .Scan}}
-<details class="menu">
-  <summary class="button">Check for updates</summary>
+<details class="menu" data-sheet-title="Check for updates">
+  <summary class="button" title="Check the registries for newer images">{{template "bl" (dict "I" "update" "L" "Update")}}</summary>
   <form method="post" action="/images/check-updates" hx-post="/images/check-updates" hx-target="#images" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]"
         class="menu-panel stack">
     <input type="hidden" name="csrf" value="{{$.CSRF}}">
@@ -512,13 +553,13 @@
 </div>
 {{end}}
 
-{{/* image_update expects dict: Ref (image to pull), Label, Title, CSRF.
+{{/* image_update expects dict: Ref (image to pull), Label, Icon, Title, CSRF.
      The pull runs in the background; a toast tells when it is done. */}}
 {{define "image_update"}}
 <form method="post" action="/images/pull" hx-post="/images/pull" hx-swap="none" hx-disabled-elt="find button">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <input type="hidden" name="ref" value="{{.Ref}}">
-  <button type="submit" class="primary" title="{{.Title}}">{{.Label}}</button>
+  <button type="submit" class="primary" title="{{.Title}}">{{template "bl" (dict "I" .Icon "L" .Label)}}</button>
 </form>
 {{end}}
 
@@ -627,14 +668,14 @@
      Backup (offer a backup download), optional Menu (render as a row menu).
      A volume in use is never deleted. */}}
 {{define "volume_actions"}}
-{{template "actions_open" (dict "Menu" .Menu "Head" .Head "Key" (printf "v-%s" .V.Name) "Name" .V.Name)}}
-  {{if .Files}}<a class="button" href="/volumes/files/{{.V.Name}}" title="Browse and edit the files of the volume">Browse files</a>{{end}}
+{{template "actions_open" (dict "Menu" .Menu "Key" (printf "v-%s" .V.Name) "Name" .V.Name)}}
+  {{if .Files}}<a class="button" href="/volumes/files/{{.V.Name}}" title="Browse and edit the files of the volume">{{template "bl" (dict "I" "files" "L" "Files")}}</a>{{end}}
   {{if .Backup}}
   <form method="post" action="/volumes/backup">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="volume" value="{{.V.Name}}">
     <input type="hidden" name="compression" value="zstd">
-    <button type="submit" title="Download the volume's content as a zstd-compressed backup file">Backup</button>
+    <button type="submit" title="Download the volume's content as a zstd-compressed backup file">{{template "bl" (dict "I" "backup" "L" "Backup")}}</button>
   </form>
   {{end}}
   {{template "volume_delete" (dict "P" . "Label" "Delete" "Confirm" (printf "Delete volume %s? Its data is lost." .V.Name))}}
@@ -648,7 +689,7 @@
   <input type="hidden" name="csrf" value="{{.P.CSRF}}">
   <input type="hidden" name="name" value="{{.P.V.Name}}">
   <input type="hidden" name="view" value="{{.P.View}}">
-  <button type="submit" class="danger">{{.Label}}</button>
+  <button type="submit" class="danger">{{template "bl" (dict "I" "delete" "L" .Label)}}</button>
 </form>
 {{end}}
 
@@ -656,12 +697,12 @@
 <section id="volumes" class="panel">
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
-    <thead><tr>{{if .Backup}}<th class="check"><input type="checkbox" data-select-all aria-label="Select all volumes" title="Select all"></th>{{end}}<th>Name</th><th class="wide-only">Driver</th><th class="wide-only">Scope</th><th>Used by</th><th class="wide-only">Data location</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
+    <thead><tr>{{template "bulk_all" (dict "Scope" "volumes")}}<th>Name</th><th class="wide-only">Driver</th><th class="wide-only">Scope</th><th>Used by</th><th class="wide-only">Data location</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
     <tbody>
     {{$csrf := .CSRF}}{{$backup := .Backup}}{{$files := .Files}}
     {{range .Volumes}}
       <tr>
-        {{if $backup}}<td class="check"><input type="checkbox" name="volume" value="{{.Name}}" form="volume-backup-form" aria-label="Select {{.Name}}"{{if .InUse}} data-in-use{{end}}></td>{{end}}
+        <td class="check"><input type="checkbox" name="volume" value="{{.Name}}" data-bulk="volumes"{{if $backup}} form="volume-backup-form"{{end}} aria-label="Select {{.Name}}"{{if .InUse}} data-in-use{{end}}></td>
         <td class="name-cell mono"><div><a href="/volumes/{{.Name}}" title="{{.Name}}">{{if gt (len .Name) 40}}{{shortID .Name}}…{{else}}{{.Name}}{{end}}</a></div>
           <div class="row-tags">{{if .UsedBy}}<span class="badge ok wide-only" title="Used by {{len .UsedBy}} container(s)">used</span>{{else}}<span class="badge wide-only" title="No container mounts this volume">unused</span>{{end}}</div></td>
         <td class="wide-only">{{.Driver}}</td>
@@ -671,7 +712,7 @@
         <td class="right">{{template "volume_actions" (dict "V" . "View" "list" "CSRF" $csrf "Backup" $backup "Files" $files "Menu" true)}}</td>
       </tr>
     {{else}}
-      <tr><td colspan="{{if .Backup}}7{{else}}6{{end}}" class="empty">{{if .Err}}Could not load volumes.{{else}}No volumes yet. Use <em>Create volume</em> to add one.{{end}}</td></tr>
+      <tr><td colspan="7" class="empty">{{if .Err}}Could not load volumes.{{else}}No volumes yet. Use <em>Create volume</em> to add one.{{end}}</td></tr>
     {{end}}
     </tbody>
   </table></div>
@@ -707,13 +748,13 @@
         <td class="right">
           {{template "row_menu_open" (dict "Key" (printf "f-%s" .Path) "Name" .Name)}}
             {{if .IsRegular}}
-            <a class="button" href="/volumes/files/{{$.Volume}}/edit?path={{.Path}}">Edit</a>
-            <a class="button" href="/volumes/files/{{$.Volume}}/raw?path={{.Path}}&amp;download=1" download>Download</a>
+            <a class="button" href="/volumes/files/{{$.Volume}}/edit?path={{.Path}}">{{template "bl" (dict "I" "edit" "L" "Edit")}}</a>
+            <a class="button" href="/volumes/files/{{$.Volume}}/raw?path={{.Path}}&amp;download=1" download>{{template "bl" (dict "I" "download" "L" "Download")}}</a>
             {{else if .IsDir}}
-            <a class="button" href="/volumes/files/{{$.Volume}}?path={{.Path}}">Open</a>
+            <a class="button" href="/volumes/files/{{$.Volume}}?path={{.Path}}">{{template "bl" (dict "I" "open" "L" "Open")}}</a>
             {{end}}
             <details class="row-menu-sub">
-              <summary class="button">Rename…</summary>
+              <summary class="button">{{template "bl" (dict "I" "rename" "L" "Rename")}}</summary>
               <form class="tag-form" method="post" action="/volumes/files/{{$.Volume}}/rename" hx-post="/volumes/files/{{$.Volume}}/rename" hx-target="#volume-files" hx-swap="outerHTML" hx-disabled-elt="find button">
                 <input type="hidden" name="csrf" value="{{$.CSRF}}">
                 <input type="hidden" name="path" value="{{.Path}}">
@@ -726,7 +767,7 @@
                   hx-confirm="{{if .IsDir}}Delete folder {{.Name}} with all its content?{{else}}Delete {{.Name}}?{{end}} This cannot be undone.">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="path" value="{{.Path}}">
-              <button type="submit" class="danger">Delete</button>
+              <button type="submit" class="danger">{{template "bl" (dict "I" "delete" "L" "Delete")}}</button>
             </form>
           {{template "row_menu_close"}}
         </td>
@@ -746,7 +787,7 @@
      optional Menu (render as a row menu, else the detail page's button bar
      #compose-actions) and OOB (swap the bar in out of band). */}}
 {{define "compose_actions"}}
-{{if .Menu}}{{template "row_menu_open" (dict "Key" (printf "p-%s" .P.Name) "Name" .P.Name "Head" .Head "ID" (and .Head "compose-actions-menu") "OOB" .OOB)}}{{else}}<div class="actions wide-only" id="compose-actions"{{if .OOB}} hx-swap-oob="true"{{end}}>{{end}}
+{{if .Menu}}{{template "row_menu_open" (dict "Key" (printf "p-%s" .P.Name) "Name" .P.Name)}}{{else}}<div class="actions" id="compose-actions"{{if .OOB}} hx-swap-oob="true"{{end}}>{{end}}
   {{if .P.Deployed}}
     {{if lt .P.Running .P.Total}}{{template "compose_action" (dict "A" . "Act" "start" "Label" "Start" "Class" "primary" "Confirm" "")}}{{end}}
     {{if gt .P.Running 0}}
@@ -754,10 +795,10 @@
       {{template "compose_action" (dict "A" . "Act" "restart" "Label" "Restart" "Class" "" "Confirm" "")}}
     {{end}}
     {{if .P.Stored}}{{template "compose_action" (dict "A" . "Act" "pull" "Label" "Pull" "Class" "" "Confirm" "")}}{{end}}
-    <a class="button" href="/compose/{{.P.Name}}/edit">Edit</a>
+    <a class="button" href="/compose/{{.P.Name}}/edit" title="Edit the compose file">{{template "bl" (dict "I" "edit" "L" "Edit")}}</a>
     {{if .Menu}}{{template "compose_action" (dict "A" . "Act" "down" "Label" "Down" "Class" "danger" "Confirm" (printf "Take project %s down? Its containers and networks are removed; volumes are kept." .P.Name))}}
     {{else}}
-    {{template "actions_sub_open" (dict "Menu" false "Label" "Down" "Class" "danger" "Title" "Remove the project's containers and networks")}}
+    {{template "actions_sub_open" (dict "Menu" false "Label" "Down" "Icon" "down" "Class" "danger" "Title" "Remove the project's containers and networks")}}
       <form method="post" action="/compose/{{.P.Name}}/down" hx-post="/compose/{{.P.Name}}/down" hx-swap="none" hx-disabled-elt="find button"
             hx-confirm="Take project {{.P.Name}} down? Its containers and networks are removed." data-confirm-ok="Take down" class="stack">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -774,7 +815,7 @@
     {{end}}
   {{else}}
     {{if .P.Stored}}{{template "compose_action" (dict "A" . "Act" "up" "Label" "Deploy" "Class" "primary" "Confirm" "")}}{{end}}
-    <a class="button" href="/compose/{{.P.Name}}/edit">Edit</a>
+    <a class="button" href="/compose/{{.P.Name}}/edit" title="Edit the compose file">{{template "bl" (dict "I" "edit" "L" "Edit")}}</a>
     {{if .P.Stored}}{{template "compose_action" (dict "A" . "Act" "delete" "Label" "Delete" "Class" "danger" "Confirm" (printf "Delete the stored compose file of project %s?" .P.Name))}}{{end}}
   {{end}}
 {{if .Menu}}{{template "row_menu_close"}}{{else}}</div>{{end}}
@@ -786,7 +827,7 @@
       {{if .Confirm}}hx-confirm="{{.Confirm}}"{{if eq .Act "down"}} data-confirm-ok="Take down"{{end}}{{end}} hx-disabled-elt="find button">
   <input type="hidden" name="csrf" value="{{.A.CSRF}}">
   <input type="hidden" name="view" value="{{.A.View}}">
-  <button type="submit" {{if .Class}}class="{{.Class}}"{{end}}>{{.Label}}</button>
+  <button type="submit" {{if .Class}}class="{{.Class}}"{{end}}>{{template "bl" (dict "I" (or (and (eq .Act "up") "deploy") .Act) "L" .Label)}}</button>
 </form>
 {{end}}
 
@@ -794,11 +835,12 @@
 <section id="compose" class="panel" hx-get="/partials/compose" hx-trigger="every 5s, compose-changed from:body" hx-swap="outerHTML">
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
-    <thead><tr><th>Project</th><th class="wide-only">Services</th><th class="wide-only">Compose file</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
+    <thead><tr>{{template "bulk_all" (dict "Scope" "compose")}}<th>Project</th><th class="wide-only">Services</th><th class="wide-only">Compose file</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
     <tbody>
     {{$csrf := .CSRF}}
     {{range .Projects}}
       <tr>
+        {{template "bulk_check" (dict "Scope" "compose" "Name" "project" "Value" .Name "Label" .Name)}}
         <td class="name-cell"><div><a href="/compose/{{.Name}}">{{.Name}}</a></div>
           <div class="row-tags"><span class="badge {{if eq .Status "running"}}ok{{else if eq .Status "partial"}}warn{{else if eq .Status "stopped"}}muted{{else}}info{{end}}">{{.Status}}</span>
           {{- if .Stored}} <span class="badge info" title="Stored in ContainerUI">stored</span>{{end}}</div></td>
@@ -807,7 +849,7 @@
         <td class="right">{{template "compose_actions" (dict "P" . "View" "list" "CSRF" $csrf "Menu" true)}}</td>
       </tr>
     {{else}}
-      <tr><td colspan="4" class="empty">{{if .Err}}Could not load compose projects.{{else}}No compose projects yet. Use <em>Create compose</em> to add one.{{end}}</td></tr>
+      <tr><td colspan="5" class="empty">{{if .Err}}Could not load compose projects.{{else}}No compose projects yet. Use <em>Create compose</em> to add one.{{end}}</td></tr>
     {{end}}
     </tbody>
   </table></div>
@@ -858,7 +900,7 @@
     </dl>
   </section>
   {{/* Polling keeps the head's buttons in step with the project's state. */}}
-  {{if .Partial}}{{template "compose_actions" (dict "P" $p "View" "detail" "CSRF" .CSRF "OOB" true)}}{{template "compose_actions" (dict "P" $p "View" "detail" "CSRF" .CSRF "OOB" true "Menu" true "Head" true)}}{{end}}
+  {{if .Partial}}{{template "compose_actions" (dict "P" $p "View" "detail" "CSRF" .CSRF "OOB" true)}}{{end}}
 
   <section class="panel">
     <h2>Services</h2>
@@ -916,14 +958,14 @@
 {{/* network_actions expects dict: N (networkRow), View ("list"|"detail"), CSRF,
      optional Menu (render as a row menu). */}}
 {{define "network_actions"}}
-{{template "actions_open" (dict "Menu" .Menu "Head" .Head "Key" (printf "n-%s" .N.Name) "Name" .N.Name)}}
+{{template "actions_open" (dict "Menu" .Menu "Key" (printf "n-%s" .N.Name) "Name" .N.Name)}}
   <form method="post" action="/networks/delete" hx-post="/networks/delete"
         {{if eq .View "list"}}hx-target="#networks" hx-swap="outerHTML"{{else}}hx-swap="none"{{end}}
         hx-confirm="Delete network {{.N.Name}}?" hx-disabled-elt="find button">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="name" value="{{.N.Name}}">
     <input type="hidden" name="view" value="{{.View}}">
-    <button type="submit" class="danger">Delete</button>
+    <button type="submit" class="danger">{{template "bl" (dict "I" "delete" "L" "Delete")}}</button>
   </form>
 {{template "actions_close" .Menu}}
 {{end}}
@@ -932,11 +974,12 @@
 <section id="networks" class="panel">
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
-    <thead><tr><th>Name</th><th>Driver</th><th class="wide-only">Scope</th><th class="wide-only">Internal</th><th class="wide-only">Used by</th><th class="wide-only">ID</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
+    <thead><tr>{{template "bulk_all" (dict "Scope" "networks")}}<th>Name</th><th>Driver</th><th class="wide-only">Scope</th><th class="wide-only">Internal</th><th class="wide-only">Used by</th><th class="wide-only">ID</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
     <tbody>
     {{$csrf := .CSRF}}
     {{range .Networks}}
       <tr>
+        {{template "bulk_check" (dict "Scope" "networks" "Name" "network" "Value" .Name "Label" .Name)}}
         <td class="name-cell mono"><div><a href="/networks/{{.Name}}">{{.Name}}</a></div>
           <div class="row-tags">{{if .Predefined}}<span class="badge info wide-only" title="Created by the runtime">built-in</span>{{end}}</div></td>
         <td>{{.Driver}}</td>
@@ -947,7 +990,7 @@
         <td class="right">{{if .Predefined}}<span class="muted small">–</span>{{else}}{{template "network_actions" (dict "N" . "View" "list" "CSRF" $csrf "Menu" true)}}{{end}}</td>
       </tr>
     {{else}}
-      <tr><td colspan="7" class="empty">{{if .Err}}Could not load networks.{{else}}No networks yet. Use <em>Create network</em> to add one.{{end}}</td></tr>
+      <tr><td colspan="8" class="empty">{{if .Err}}Could not load networks.{{else}}No networks yet. Use <em>Create network</em> to add one.{{end}}</td></tr>
     {{end}}
     </tbody>
   </table></div>

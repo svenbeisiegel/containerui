@@ -2,9 +2,10 @@
 <h1 class="sr-only">Volumes</h1>
 <div class="page-head">
   {{template "head_actions_open"}}
+    {{template "bulk_button" (dict "Scope" "volumes" "URL" "/bulk/volumes/delete" "Label" "Delete" "Icon" "delete" "Class" "danger" "Confirm" "Delete {n}? Their data is lost. Volumes in use are kept.")}}
     {{if .Data.PruneAnonymous}}
-    <details class="menu">
-      <summary class="button danger">Prune volumes</summary>
+    <details class="menu" data-sheet-title="Prune volumes">
+      <summary class="button danger" title="Remove volumes that no container uses">{{template "bl" (dict "I" "prune" "L" "Prune")}}</summary>
       <form method="post" action="/volumes/prune" hx-post="/volumes/prune" hx-target="#volumes" hx-swap="outerHTML" hx-disabled-elt="find button"
             hx-confirm="Remove all unused volumes? Their data is lost." class="menu-panel stack">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -14,19 +15,19 @@
           <span class="track" aria-hidden="true"></span>
           <span>Also remove unused named volumes <code>--all</code></span>
         </label>
-        <div><button type="submit" class="danger">Prune volumes</button></div>
+        <div><button type="submit" class="danger">Prune</button></div>
       </form>
     </details>
     {{else}}
     <form method="post" action="/volumes/prune" hx-post="/volumes/prune" hx-target="#volumes" hx-swap="outerHTML" hx-disabled-elt="find button"
           hx-confirm="Remove all unused volumes, named ones included? Their data is lost.">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <button type="submit" class="danger" title="Removes volumes that no container uses">Prune volumes</button>
+      <button type="submit" class="danger" title="Remove volumes that no container uses">{{template "bl" (dict "I" "prune" "L" "Prune")}}</button>
     </form>
     {{end}}
     {{if .Caps.VolumeBackup}}
-    <details class="menu">
-      <summary class="button" data-backup-summary>Backup</summary>
+    <details class="menu" data-sheet-title="Back up volumes">
+      <summary class="button" data-backup-summary data-bulk-summary="volumes" aria-disabled="true" title="Back up the selected volumes">{{template "bl" (dict "I" "backup" "L" "Backup")}}<span class="bulk-n" hidden></span></summary>
       <form id="volume-backup-form" method="post" action="/volumes/backup" class="menu-panel stack">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <p class="small" data-backup-count>Select the volumes to back up in the table.</p>
@@ -48,7 +49,7 @@
       </form>
     </details>
     {{end}}
-    <a class="button primary" href="/volumes/new">Create volume</a>
+    <a class="button primary" href="/volumes/new" title="Create a volume">{{template "bl" (dict "I" "create" "L" "Create")}}</a>
     {{template "refresh_button" (dict "Href" "/volumes" "Get" "/partials/volumes" "Target" "#volumes")}}
   {{template "head_actions_close"}}
 </div>

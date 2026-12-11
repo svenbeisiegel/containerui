@@ -2,17 +2,18 @@
 <h1 class="sr-only">Images</h1>
 <div class="page-head">
   {{template "head_actions_open"}}
-    <details class="menu">
-      <summary class="button danger">Prune images</summary>
+    {{template "bulk_button" (dict "Scope" "images" "URL" "/bulk/images/delete" "Label" "Delete" "Icon" "delete" "Class" "danger" "Confirm" "Delete {n}? Images used by stopped containers are removed too; images of running containers are kept.")}}
+    <details class="menu" data-sheet-title="Prune images">
+      <summary class="button danger" title="Remove every image that no container uses">{{template "bl" (dict "I" "prune" "L" "Prune")}}</summary>
       <form method="post" action="/images/prune" hx-post="/images/prune" hx-target="#images" hx-swap="outerHTML" hx-disabled-elt="find button"
             hx-confirm="Remove every image that no container uses?" class="menu-panel stack">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <p class="muted small">Removes every image that no container, running or stopped, uses – tagged images included (<code>image prune --all</code>). Pull them again to use them later.</p>
-        <div><button type="submit" class="danger">Prune images</button></div>
+        <div><button type="submit" class="danger">Prune</button></div>
       </form>
     </details>
     {{template "images_scan" .Data.Images}}
-    {{if .Caps.Pull}}<a class="button primary" href="/images/pull">Pull image</a>{{end}}
+    {{if .Caps.Pull}}<a class="button primary" href="/images/pull" title="Pull an image from a registry">{{template "bl" (dict "I" "pull" "L" "Pull")}}</a>{{end}}
     {{template "refresh_button" (dict "Href" "/images" "Get" "/partials/images" "Target" "#images")}}
   {{template "head_actions_close"}}
 </div>

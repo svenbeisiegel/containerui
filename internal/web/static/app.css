@@ -321,7 +321,7 @@ details.menu.user-menu > summary::after { content: none; }
 main { padding: 1.6rem 1.75rem 3rem; width: 100%; max-width: 1680px; }
 body.public main { max-width: none; padding: 0 1rem; }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.1rem; flex-wrap: wrap; }
-.page-head > :is(.actions, .head-menu, .head-actions) { margin-left: auto; }
+.page-head > .actions { margin-left: auto; }
 /* Visually hidden, read by screen readers (list pages keep their h1 so). */
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -556,6 +556,12 @@ button, .button, summary.button {
 button:hover, .button:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border-strong)); color: var(--accent); background: color-mix(in srgb, var(--soft) 45%, var(--surface)); text-decoration: none; }
 button:active, .button:active { transform: translateY(1px); }
 button:disabled { opacity: .55; cursor: progress; }
+/* Bulk buttons of a list page (partials.html "bulk_button") wait for a
+   selection, not for a request; so does the Backup drop-down. */
+button[data-bulk-action]:disabled { cursor: not-allowed; }
+button[data-bulk-action]:disabled:hover { border-color: var(--border-strong); color: var(--text); background: var(--surface); }
+button.danger[data-bulk-action]:disabled:hover { color: var(--bad); }
+.button[aria-disabled="true"] { opacity: .55; cursor: not-allowed; pointer-events: auto; }
 button.primary, .button.primary {
   background: var(--btn-primary); border-color: transparent; color: #fff;
   box-shadow: 0 1px 2px rgb(0 60 120 / .25), inset 0 1px 0 rgb(255 255 255 / .14);
@@ -573,14 +579,33 @@ button.block { width: 100%; padding: .65rem 1rem; min-height: 2.6rem; }
 
 .actions { display: inline-flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; }
 .actions form { margin: 0; }
+/* Action buttons: an icon and a one-word label (partials.html "bl"). In a
+   page head the label is left out on phones, and wherever the buttons do
+   not fit on one row (app.js adds .compact to the head); the icon then
+   speaks for itself and its tooltip names it. */
+:is(button, .button, summary.button) > .icon { width: 18px; height: 18px; flex: none; }
+.row-menu-panel :is(button, .button, summary.button) > .icon { width: 16px; height: 16px; opacity: .85; }
+.bulk-n {
+  min-width: 1.25rem; padding: 0 .35rem; border-radius: 999px; font-size: .72rem; line-height: 1.25rem; text-align: center;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.page-head.compact .bl {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.page-head.compact :is(button, .button, summary.button):has(> .bl) { padding-left: .6rem; padding-right: .6rem; }
+@media (max-width: 640px) {
+  .page-head .bl {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .page-head :is(button, .button, summary.button):has(> .bl) { padding-left: .6rem; padding-right: .6rem; }
+}
 /* Header menu (volumes.html "Prune volumes"): the summary is a button, the
    form drops down below it; app.js closes it on an outside click. */
 details.menu { position: relative; }
 details.menu > summary { list-style: none; }
 details.menu > summary::-webkit-details-marker { display: none; }
-/* A header menu opens its panel as a dialog (ui.js action sheet), so its
-   button ends in "…" like any button that asks for more. */
-details.menu > summary::after { content: "…"; margin-left: -.4rem; }
 details.menu[open] > summary { border-color: var(--accent); }
 details.menu[open] > summary.danger { border-color: var(--bad); }
 .menu-panel {
@@ -611,62 +636,16 @@ details.row-menu > summary::-webkit-details-marker,
 details.row-menu-sub > summary::-webkit-details-marker { display: none; }
 summary.kebab { padding: .45rem .5rem; }
 details.row-menu[open] > summary.kebab { border-color: var(--accent); color: var(--accent); }
-details.row-menu[open] > summary.labeled { border-color: var(--accent); }
-.button.labeled::after { content: "▾"; font-size: .75em; margin-left: .1rem; }
 
-/* Narrow screens (phones): list tables keep only their key columns and a
-   detail page's actions collapse into one "Actions" drop-down. wide-only
-   is hidden there, narrow-only shown only there. */
+/* Narrow screens (phones): list tables keep only their key columns.
+   wide-only is hidden there, narrow-only shown only there. */
 .narrow-only { display: none !important; }
 @media (max-width: 640px) {
   .wide-only { display: none !important; }
   .narrow-only { display: revert !important; }
   details.narrow-only { display: inline-block !important; }
-
-  /* A detail page's head stays one row: Back, the name (cut off with …)
-     and the Actions drop-down. */
-  .page-head:has(> .head-menu) { flex-wrap: nowrap; }
-  .page-head:has(> .head-menu) > .title-row { flex: 1 1 auto; }
-  .page-head:has(> .head-menu) > .title-row h1 {
-    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal;
-  }
-  .page-head > .head-menu { flex: none; }
 }
 
-/* A list page's head buttons (partials.html "head_actions_open"): a bar on
-   wide screens, an "Actions" drop-down on narrow ones. */
-.head-actions { position: relative; }
-.head-toggle { display: none; }
-.head-actions.open > .head-toggle { border-color: var(--accent); }
-@media (max-width: 640px) {
-  .head-toggle { display: inline-flex; }
-  .head-actions > .actions { display: none; }
-  .head-actions.open > .actions {
-    display: flex; flex-direction: column; align-items: stretch; gap: 1px;
-    position: absolute; right: 0; top: calc(100% + .35rem); z-index: 15;
-    width: min(20rem, calc(100vw - 2rem)); padding: .3rem;
-    background: var(--surface); color: var(--text);
-    border: 1px solid var(--border); border-radius: var(--radius);
-    box-shadow: var(--elev-3);
-  }
-  :is(.head-actions > .actions > .button, .head-actions > .actions > form > button, .head-actions > .actions > details > summary.button) {
-    width: 100%; justify-content: flex-start; white-space: nowrap;
-    min-height: 0; padding: .6rem .75rem; border: 0; border-radius: 7px; box-shadow: none;
-    background: none; color: var(--text); font-weight: 500;
-  }
-  :is(.head-actions > .actions > .button, .head-actions > .actions > form > button, .head-actions > .actions > details > summary.button).primary {
-    background: none; box-shadow: none;
-  }
-  :is(.head-actions > .actions > .button, .head-actions > .actions > form > button, .head-actions > .actions > details > summary.button):hover {
-    background: color-mix(in srgb, var(--soft) 70%, transparent); color: var(--text);
-  }
-  :is(.head-actions > .actions > .button.primary, .head-actions > .actions > details > summary.button.primary) { color: var(--accent); font-weight: 600; }
-  :is(.head-actions > .actions > form > button.danger, .head-actions > .actions > details > summary.button.danger) { color: var(--bad); }
-  .head-actions > .actions > details { width: 100%; }
-  .head-actions > .actions details[open] > summary.button { color: var(--text); }
-  /* A drop-down inside the menu (Prune, Backup, …) opens in place. */
-  .head-actions .menu-panel { position: static; width: auto; margin: .2rem 0 .3rem; box-shadow: none; }
-}
 .row-menu-panel {
   position: fixed; top: 0; left: 0; z-index: 25;
   display: flex; flex-direction: column; gap: 1px;
@@ -1176,8 +1155,8 @@ details[data-sheet]:not(.menu) > .menu-panel { display: none; }
 .update-option .mono { overflow-wrap: anywhere; }
 #cui-sheet .update-form .sheet-actions { margin-top: 0; }
 
-/* Volume backup selection (partials.html "volumes_table") and the restore
-   page (volume_restore.html). */
+/* Row selection of the list tables (partials.html "bulk_check") and the
+   restore page (volume_restore.html). */
 th.check, td.check { width: 1%; white-space: nowrap; }
 .check input[type="checkbox"] { width: auto; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
 .actions.start { justify-content: flex-start; }

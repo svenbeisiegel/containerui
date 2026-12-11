@@ -46,7 +46,7 @@ func TestComposePagesRender(t *testing.T) {
 	e.login()
 	pages := map[string][]string{
 		"/":                       {`href="/compose"`, "compose projects"},
-		"/compose":                {"Create compose", `href="/compose/shop"`, "db, web", "running", "/srv/shop/compose.yaml"},
+		"/compose":                {`href="/compose/new"`, ">Create<", `href="/compose/shop"`, "db, web", "running", "/srv/shop/compose.yaml"},
 		"/partials/compose":       {`id="compose"`, "shop"},
 		"/compose/new":            {`name="yaml"`, "Open file…", "data-compose-drop", "/static/compose.js", "Deploy"},
 		"/compose/shop":           {"shop-web-1", "shop-db-1", "shop_dbdata", "shop_default", `name="return" value="/compose/shop"`, "Down"},
