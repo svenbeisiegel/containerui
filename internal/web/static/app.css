@@ -389,6 +389,9 @@ a.card:hover::after, a.card:focus-visible::after { opacity: 1; }
    CPU/Memory order of the process table. */
 .grid-col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .grid-col > .panel { margin-bottom: 0; }
+/* The column is as tall as the panel beside it: its last panel fills the
+   rest, so both sides end on one line. */
+.grid-col > .panel:last-child { flex: 1; }
 .usage { display: block; width: 100%; height: 6px; margin: .45rem 0 .35rem; border-radius: 3px; overflow: hidden; }
 .usage .track { fill: var(--soft); }
 .usage .fill { fill: var(--accent); }
@@ -917,6 +920,19 @@ ul.kv { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; ove
 .tabs a { padding: .55rem .95rem; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease); }
 .tabs a:hover { color: var(--text); text-decoration: none; }
 .tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+/* Tabs of a section in the app bar: as tall as the bar, the current one
+   underlined on the bar's bottom border. */
+.appbar .appbar-tabs { align-self: stretch; margin: 0 0 -1px .75rem; border-bottom: 0; gap: .1rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.appbar .appbar-tabs::-webkit-scrollbar { display: none; }
+.appbar-tabs a { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; margin-bottom: 0; }
+.appbar-tabs .badge { padding: 0 .4rem; font-size: .7rem; }
+.appbar-tabs .badge::before { display: none; }
+.appbar-tabs .status-dot.nav-dot { margin-left: 0; }
+@media (max-width: 640px) {
+  .appbar .appbar-tabs { margin-left: 0; }
+  .appbar-tabs a { padding: .55rem .6rem; }
+  .appbar-section:has(+ .appbar-tabs) { display: none; }
+}
 
 /* Toasts (partials.html "toast_stack"): bottom right, at most three,
    newest at the bottom; app.js updates and dismisses them. */

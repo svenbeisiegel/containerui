@@ -9,11 +9,11 @@ import (
 	"github.com/svenbeisiegel/containerui/internal/events"
 )
 
-// eventsPageSize is how many events the Events page shows at first and
+// eventsPageSize is how many events the Logs tab of System shows at first and
 // how many more each "Show more" adds.
 const eventsPageSize = 200
 
-// eventsView is the list of the Events page.
+// eventsView is the list of host errors of the Logs tab of System.
 type eventsView struct {
 	Filter     events.Filter
 	Components []events.Component
@@ -85,19 +85,6 @@ func (s *Server) requireEvents(w http.ResponseWriter) bool {
 	return true
 }
 
-func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
-	if s.events == nil && s.hasActivity() {
-		// No host errors here: the Events section is its Activity tab.
-		http.Redirect(w, r, "/events/activity", http.StatusSeeOther)
-		return
-	}
-	if !s.requireEvents(w) {
-		return
-	}
-	f, n := eventsFilter(r)
-	s.render(w, "events", s.newPage(r, "Events", "events", s.loadEvents(f, n)))
-}
-
 func (s *Server) handleEventsPartial(w http.ResponseWriter, r *http.Request) {
 	if !s.requireEvents(w) {
 		return
@@ -162,7 +149,7 @@ func (s *Server) handleEventsRead(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("HX-Trigger", "events-changed")
 	if !isHTMX(r) {
-		redirect(w, r, "/events?"+v.Query)
+		redirect(w, r, "/system/logs?"+v.Query)
 		return
 	}
 	s.renderPartial(w, "events_list", v)

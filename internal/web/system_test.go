@@ -20,13 +20,29 @@ func TestSystemPage(t *testing.T) {
 		`href="/system" aria-current="page"`, `href="/system/licenses"`,
 		// specs
 		"Test CPU", "1 socket · 2 cores · 4 logical CPUs · 3.60 GHz", "0 B used of 2.0 GiB",
-		// live usage
+		// container platform
+		"Container Platform", "enforcing",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the Info tab does not show %q", want)
+		}
+	}
+	// The live usage is the System tab.
+	if strings.Contains(body, `id="system-live"`) || strings.Contains(body, "System Logs") {
+		t.Error("the Info tab shows the usage or the logs")
+	}
+	w = e.do("GET", "/system/usage", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /system/usage: %d", w.Code)
+	}
+	body = w.Body.String()
+	for _, want := range []string{
+		`href="/system" aria-current="page"`, `<h1 class="sr-only">System usage</h1>`,
 		`id="system-live"`, `hx-get="/partials/system?sort=cpu"`, "38%", `class="fill" width="37.5"`, "8.0 GiB of 16.0 GiB",
 		"/dev/mapper/rl-root", "container storage", `class="fill" width="60.0"`, `class="usage bad"`,
 		"212", "2 running · 640 threads",
 		"conmon", `title="/usr/bin/conmon --api-version 1"`, "13%",
-		// container platform
-		"Container Platform", "enforcing",
+		`href="/system/usage?sort=mem"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the page does not show %q", want)

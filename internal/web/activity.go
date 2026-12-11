@@ -12,7 +12,7 @@ import (
 
 // ---- activity ----
 //
-// The Activity tab of the Events section (/events/activity) lists what
+// The Events tab of the System section (/system/events) lists what
 // was done through ContainerUI recently, by any user: image pulls,
 // compose actions, container recreates and volume restores run as
 // background jobs, the other actions run within the request (as a job
@@ -31,7 +31,7 @@ const (
 	// composeJobKind (compose.go) and jobRecreate (recreate.go) are jobs too.
 )
 
-// activityKinds are the job kinds the Activity tab lists, with their labels.
+// activityKinds are the job kinds the Events tab lists, with their labels.
 var activityKinds = []struct{ Kind, Label string }{
 	{pullJobKind, "Image pull"},
 	{imageJobKind, "Image"},
@@ -50,7 +50,7 @@ func allActivityKinds() []string {
 	return out
 }
 
-// activityEntry is a job shown in the Activity tab or as a toast.
+// activityEntry is a job shown in the Events tab or as a toast.
 type activityEntry struct {
 	jobs.Job
 	Label string // what kind of action it is
@@ -78,7 +78,7 @@ func (e activityEntry) Summary() string {
 	}
 }
 
-// activityView is the list of the Activity tab.
+// activityView is the list of the Events tab.
 type activityView struct {
 	Entries    []activityEntry // newest first
 	AnyRunning bool            // an entry runs (keeps the list polling)
@@ -136,7 +136,7 @@ func activityLabel(kind string) string {
 	return kind
 }
 
-// hasActivity reports whether the Activity tab exists: not in Kubernetes
+// hasActivity reports whether the Events tab exists: not in Kubernetes
 // mode, which records no actions.
 func (s *Server) hasActivity() bool { return s.kube == nil }
 
@@ -161,12 +161,12 @@ func (s *Server) startToasts(r *http.Request) {
 	}
 }
 
-// activity is an action performed within the request, shown under Events
-// → Activity and as a toast as running from beginActivity until finish.
+// activity is an action performed within the request, shown under System
+// → Events and as a toast as running from beginActivity until finish.
 type activity struct{ run *jobs.Run }
 
 // beginActivity adds a running action of the session's user to the
-// Activity tab; the handler performs it and then calls finish.
+// Events tab; the handler performs it and then calls finish.
 func (s *Server) beginActivity(r *http.Request, kind, target string) *activity {
 	return &activity{run: s.jobs.Begin(kind, target, sessionFrom(r).Username)}
 }
@@ -199,7 +199,7 @@ func (a *activity) finish(w http.ResponseWriter, r *http.Request, msg, errMsg st
 	}
 }
 
-// recordActivity adds an action that already ended to the Activity tab,
+// recordActivity adds an action that already ended to the Events tab,
 // such as one refused before it reached the runtime; see finish.
 func (s *Server) recordActivity(w http.ResponseWriter, r *http.Request, kind, target, msg, errMsg string, out []string, redirecting bool) {
 	s.beginActivity(r, kind, target).finish(w, r, msg, errMsg, out, redirecting)
@@ -207,7 +207,7 @@ func (s *Server) recordActivity(w http.ResponseWriter, r *http.Request, kind, ta
 
 // activityChanged tells an htmx page that an action was recorded or a job
 // started: it polls the toasts (and the running dot) and refreshes the
-// Activity list.
+// Events list.
 func activityChanged(w http.ResponseWriter, r *http.Request) {
 	if isHTMX(r) {
 		addTrigger(w, "activity-recorded")
@@ -222,7 +222,7 @@ func addTrigger(w http.ResponseWriter, event string) {
 	w.Header().Set("HX-Trigger", event)
 }
 
-// activityPage is the data of the Activity tab.
+// activityPage is the data of the Events tab.
 type activityPage struct {
 	List activityView
 }
@@ -232,10 +232,10 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.render(w, "activity", s.newPage(r, "Activity", "activity", activityPage{List: s.loadActivity(r)}))
+	s.render(w, "system_events", s.systemPage(r, "System events", tabEvents, activityPage{List: s.loadActivity(r)}))
 }
 
-// handleActivityPartial renders the list of the Activity tab, which polls
+// handleActivityPartial renders the list of the Events tab, which polls
 // every second while an entry runs.
 func (s *Server) handleActivityPartial(w http.ResponseWriter, r *http.Request) {
 	s.renderPartial(w, "activity_list", s.loadActivity(r))
@@ -250,7 +250,7 @@ func (s *Server) handleActivityClear(w http.ResponseWriter, r *http.Request) {
 	}
 	sessionFrom(r).Set(sessActivityCleared, newest)
 	if !isHTMX(r) {
-		redirect(w, r, localReturn(r.PostFormValue("return"), "/events/activity"))
+		redirect(w, r, localReturn(r.PostFormValue("return"), "/system/events"))
 		return
 	}
 	s.renderPartial(w, "activity_list", s.loadActivity(r))

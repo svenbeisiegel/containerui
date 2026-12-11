@@ -166,30 +166,27 @@ Features:
   project by pasting, opening or dropping a compose file (checked live as you
   type), start, stop, restart, pull, take it down, and edit it. When the
   original file is not available, it is rebuilt from the containers.
-  Compose actions run in the background; follow them in the activity side
-  bar.
-- **Activity side bar**: the Compose, Containers, Images, Volumes and
-  Networks pages (not Dashboard, System and Events) share a side bar on the
-  right that lists what was done through ContainerUI, by any user, newest
-  first: image pulls and update checks, compose actions, container start,
-  stop, restart, delete, create and recreate (edit, update), and image,
-  volume and network actions, each with who did it, when, and its output or
-  error. It is closed when the page opens, opens by itself when you start a
-  pull, a compose action or an image, volume or network action (quick
-  container actions only add their entry and keep their message on the
-  page), and can be closed with × or Esc and reopened with the handle on
-  the right edge of the window, whose dot shows whether the newest entry is
-  running (yellow), succeeded (green) or failed (red). The newest 100
-  entries are kept, also across restarts, in `activity.file`. *Clear* hides
-  the listed entries for you until the next action.
-- **System**: the version and installation of ContainerUI and the **host** it
-  runs on: hostname, operating system (with kernel on Linux, build on
+  Compose actions run in the background; follow them under System → Events.
+- **Events** (System → Events): what was done through ContainerUI, by any
+  user, newest first: image pulls and update checks, compose actions,
+  container start, stop, restart, delete, create and recreate (edit,
+  update), and image, volume and network actions, each with who did it,
+  when, and its output or error; every entry starts closed, open one to see
+  its output. The action you start shows as a toast in the bottom right of
+  any page; a dot after *System* in the navigation shows that one is
+  running. The newest 100 entries are kept, also across restarts, in
+  `activity.file`. *Clear* hides the listed entries for you until the next
+  action.
+- **System**: one navigation item with four tabs in the top bar: *Info*,
+  *System*, *Logs* and *Events*. *Info* shows the version of ContainerUI and
+  the **host** it runs on: hostname, operating system (with kernel on Linux, build on
   Windows), architecture, virtualization, uptime, CPU, memory, load average
-  (Linux), free space of the container storage (Linux) or system drive
-  (Windows), and what matters for containers: SELinux mode, cgroup version
+  and what matters for containers: SELinux mode, cgroup version
   and systemd version on Linux, WSL version and the Hyper-V Host Compute
-  Service on Windows.
-- **System logs** on the System page: the **journal** on Linux (filtered by
+  Service on Windows. The *System* tab shows the live usage: CPU, memory,
+  container storage (Linux) or system drive (Windows), processes, load
+  average (Linux), the disks and the top processes by CPU or memory.
+- **System logs** on the Logs tab of System: the **journal** on Linux (filtered by
   unit, priority and time range: current boot, last hour/24 hours/7 days or
   all) and the **Event Log** on Windows (System, Application and the
   container related channels such as Hyper-V Compute and Containers;
@@ -197,9 +194,9 @@ Features:
   new tab like a container log; *Download logs* saves the matching entries as
   text, on Windows also as an `.evtx` file for the Event Viewer. Every
   signed-in user can read the system logs.
-- **Events** (Linux): ContainerUI follows the journal in the background and
+- **Host errors** (Linux): ContainerUI follows the journal in the background and
   keeps its **errors** (priority err and worse) for **7 days**, on disk, so
-  they can be browsed on the Events page by component (the process or
+  they can be browsed as *Host errors* on the Logs tab of System by component (the process or
   container name the journal has, or `kernel`) and text. The lines of a
   stack trace, which containers log one by one, are merged into one event;
   messages that name a level below error (`[warn ]`, `[log   ]`, `INFO:`)
@@ -207,7 +204,7 @@ Features:
   imports the last 7 days; later starts continue where the previous one
   stopped. Opening an event
   marks it as read for every administrator (who read it and when is kept);
-  the navigation shows how many are unread. See [Events](#events).
+  the navigation (System) and the Logs tab show how many are unread. See [Events](#events).
 - Login with system accounts: PAM on Linux, Windows accounts on Windows, for
   users who may use the container runtime's socket or pipe; plus optional
   accounts from the config file (Windows); served over HTTP or HTTPS
@@ -876,7 +873,8 @@ jq -r 'select(.priority<=2) | "\(.time) \(.component): \(.message)"' events-*.js
 grep -h '"component":"kernel"' events-*.jsonl
 ```
 
-The page is `/events` (`?component=&q=&unread=1`); opening an event posts to
+The page is `/system/logs` (`?component=&q=&unread=1`; the old `/events`
+redirects there); opening an event posts to
 `/events/<id>/open`, *Mark all shown as read* to `/events/read`. The newest
 100,000 events are held in memory for the page.
 

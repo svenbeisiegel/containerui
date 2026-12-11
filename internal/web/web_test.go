@@ -251,7 +251,7 @@ func TestPagesRender(t *testing.T) {
 		"/images/pull":             {"Pull Image", `action="/images/pull"`, `name="ref"`, "Events → Activity"},
 		"/partials/images":         {`id="images"`},
 		"/partials/activity":       {`id="activity"`},
-		"/events/activity":         {`id="activity"`, "No recent activity."},
+		"/system/events":           {`id="activity"`, "No recent events."},
 		"/volumes":                 {`href="/volumes/new"`, "Prune volumes", "--all", "cache", `href="/volumes/data"`, `href="/containers/web"`, `id="volume-backup-form"`, `form="volume-backup-form"`},
 		"/volumes/new":             {"Create Volume", `href="/volumes/new/scratch"`, `href="/volumes/new/backup"`},
 		"/volumes/new/scratch":     {"Create Volume", `action="/volumes"`, `name="driver"`, `name="opt_type"`, `name="opt_device"`, `name="opt_o"`},

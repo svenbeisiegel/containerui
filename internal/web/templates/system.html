@@ -1,7 +1,6 @@
 {{define "content"}}
-{{$d := .Data}}{{$h := $d.Live.Host}}
+{{$d := .Data}}{{$h := $d.Host}}
 <h1 class="sr-only">System</h1>
-{{template "system_live" $d.Live}}
 <div class="grid2">
 <section class="panel">
   <h2>Host</h2>
@@ -42,33 +41,4 @@
 {{end}}
 </div>
 </div>
-{{with $d.Logs}}
-<section class="panel syslogs">
-  <h2>System Logs <span class="muted small">{{.Label}}</span></h2>
-  {{if .Err}}<div class="flash error" role="alert">{{.Err}}</div>{{else}}
-  <form method="get" action="/system/logs/watch" target="_blank" class="stack">
-    <div class="fields three">
-      <label class="field">
-        <span class="field-label">{{.SelectorLabel}}</span>
-        <select name="sel">{{range .Selectors}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
-      </label>
-      <label class="field">
-        <span class="field-label">Priority</span>
-        <select name="prio">{{range .Priorities}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
-      </label>
-      <label class="field">
-        <span class="field-label">Time range</span>
-        <select name="since">{{range .Ranges}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
-      </label>
-    </div>
-    <div class="actions syslog-actions">
-      <button type="submit" class="primary" formaction="/system/logs/watch" formtarget="_blank">Watch logs</button>
-      <button type="submit" formaction="/system/logs/download" formtarget="_self">Download logs</button>
-      {{with .ExportExt}}<button type="submit" name="format" value="native" formaction="/system/logs/download" formtarget="_self">Download {{.}}</button>{{end}}
-    </div>
-  </form>
-  <p class="muted small">Watching opens a new tab that starts with the last 100 matching entries of the time range and follows new ones. Downloading saves every matching entry of the time range.</p>
-  {{end}}
-</section>
-{{end}}
 {{end}}

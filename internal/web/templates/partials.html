@@ -563,18 +563,7 @@
 </form>
 {{end}}
 
-{{/* ---------- activity (Events → Activity) and toasts ---------- */}}
-{{/* events_tabs: the tabs of the Events section (page), shown when it has
-     both the host errors of the journal and the activity. */}}
-{{define "events_tabs"}}
-{{if and .HasEvents .HasActivity}}
-<nav class="tabs" aria-label="Events">
-  <a href="/events"{{if eq .Active "events"}} aria-current="page"{{end}}>Host errors</a>
-  <a href="/events/activity"{{if eq .Active "activity"}} aria-current="page"{{end}}>Activity</a>
-</nav>
-{{end}}
-{{end}}
-
+{{/* ---------- activity (System → Events) and toasts ---------- */}}
 {{/* activity_list (activityView) polls every second while an entry runs,
      else now and then for the actions of other users, and reloads when an
      action records one. app.js keeps the entries the user opened or
@@ -583,7 +572,7 @@
 <section id="activity" class="panel" hx-get="/partials/activity" hx-swap="outerHTML"
          hx-trigger="{{if .AnyRunning}}every 1s{{else}}every 15s{{end}}, activity-recorded from:body">
   <div class="panel-head">
-    <h2>Activity <span class="muted small">recent actions of all users</span></h2>
+    <h2>Events <span class="muted small">recent actions of all users</span></h2>
     <div class="actions">
       <form method="post" action="/activity/clear" hx-post="/activity/clear" hx-target="#activity" hx-swap="outerHTML">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -592,8 +581,8 @@
     </div>
   </div>
   <div class="activity-list">
-  {{range $i, $j := .Entries}}
-  <details class="job {{.Status}}" data-job="{{.ID}}"{{if or (not .Done) (eq $i 0)}} open{{end}}>
+  {{range .Entries}}
+  <details class="job {{.Status}}" data-job="{{.ID}}">
     <summary>
       {{template "job_badge" .Status}}
       <span class="job-kind">{{.Label}}</span>
@@ -604,12 +593,12 @@
     {{if .Lines}}<pre class="log">{{range .Lines}}{{.}}
 {{end}}</pre>{{else if not .Done}}<p class="muted small">Waiting for output…</p>{{end}}
   </details>
-  {{else}}<p class="empty">No recent activity.</p>{{end}}
+  {{else}}<p class="empty">No recent events.</p>{{end}}
   </div>
 </section>
 {{end}}
 
-{{/* activity_running expects dict: Running, OOB. The dot after Events in
+{{/* activity_running expects dict: Running, OOB. The dot after System in
      the navigation while an activity entry runs; each toast poll updates it. */}}
 {{define "activity_running"}}<span id="activity-running" class="nav-count"{{if .OOB}} hx-swap-oob="true"{{end}}>{{if .Running}}<span class="status-dot running nav-dot" title="An action is running"></span><span class="sr-only">(an action is running)</span>{{end}}</span>{{end}}
 
@@ -636,7 +625,7 @@
   </div>
   <div class="mono toast-target">{{.Target}}</div>
   {{with .Summary}}<p class="toast-msg">{{.}}</p>{{end}}
-  <a class="small" href="/events/activity">Show activity</a>
+  <a class="small" href="/system/events">Show events</a>
 </div>
 {{end}}
 
@@ -1024,7 +1013,7 @@
     {{range .Events}}{{template "event_item" (dict "E" . "Open" false)}}{{end}}
   </div>
   {{if gt .Total (len .Events)}}
-  <p class="footnote">Showing the newest {{len .Events}} of {{.Total}}. <a href="/events?{{.Query}}&n={{.More}}" hx-get="/partials/events?{{.Query}}&n={{.More}}" hx-target="#events" hx-swap="outerHTML">Show more</a></p>
+  <p class="footnote">Showing the newest {{len .Events}} of {{.Total}}. <a href="/system/logs?{{.Query}}&n={{.More}}" hx-get="/partials/events?{{.Query}}&n={{.More}}" hx-target="#events" hx-swap="outerHTML">Show more</a></p>
   {{end}}
   {{end}}
 </section>
@@ -1058,10 +1047,11 @@
 {{/* An SVG, not a styled span: the CSP forbids style attributes. */}}
 {{define "usage_bar"}}<svg class="usage {{usageClass .}}" viewBox="0 0 100 1" preserveAspectRatio="none" role="meter" aria-label="{{printf "%.0f" .}}% used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{printf "%.0f" .}}"><rect class="track" width="100" height="1"/><rect class="fill" width="{{printf "%.1f" .}}" height="1"/></svg>{{end}}
 
-{{/* system_live expects systemLive: the System page's usage numbers,
+{{/* system_live expects systemLive: the System tab's usage numbers,
      disks and busiest processes, refreshed every 5 seconds. */}}
 {{define "system_live"}}{{$h := .Host}}{{$sort := .Sort}}
 <div id="system-live" hx-get="/partials/system?sort={{$sort}}" hx-trigger="every 5s" hx-swap="outerHTML">
+{{if not (or $h.HasCPUUsage $h.MemTotal $h.ContainerDisk $h.Procs $h.HasLoad $h.Disks)}}<section class="panel"><p class="empty">This platform reports no usage figures.</p></section>{{end}}
 <div class="cards stat-cards system-cards">
   {{if $h.HasCPUUsage}}<div class="card"><span class="label">CPU</span><span class="num">{{percent $h.CPUUsage}}</span>{{template "usage_bar" $h.CPUUsage}}<span class="sub">of {{$h.CPUs}} logical CPU{{if ne $h.CPUs 1}}s{{end}}</span></div>{{end}}
   {{if $h.MemTotal}}{{$p := pct $h.MemUsed $h.MemTotal}}<div class="card"><span class="label">Memory</span><span class="num">{{percent $p}}</span>{{template "usage_bar" $p}}<span class="sub">{{bytes $h.MemUsed}} of {{bytes $h.MemTotal}}</span></div>{{end}}
@@ -1094,8 +1084,8 @@
 <section class="panel">
   <div class="panel-head"><h2>Top Processes</h2>
     <div class="seg" role="group" aria-label="Order processes by">
-      <a href="/system?sort=cpu" hx-get="/partials/system?sort=cpu" hx-target="#system-live" hx-swap="outerHTML"{{if eq $sort "cpu"}} aria-current="true"{{end}}>CPU</a>
-      <a href="/system?sort=mem" hx-get="/partials/system?sort=mem" hx-target="#system-live" hx-swap="outerHTML"{{if eq $sort "mem"}} aria-current="true"{{end}}>Memory</a>
+      <a href="/system/usage?sort=cpu" hx-get="/partials/system?sort=cpu" hx-target="#system-live" hx-swap="outerHTML"{{if eq $sort "cpu"}} aria-current="true"{{end}}>CPU</a>
+      <a href="/system/usage?sort=mem" hx-get="/partials/system?sort=mem" hx-target="#system-live" hx-swap="outerHTML"{{if eq $sort "mem"}} aria-current="true"{{end}}>Memory</a>
     </div>
   </div>
   <div class="table-wrap"><table class="procs">

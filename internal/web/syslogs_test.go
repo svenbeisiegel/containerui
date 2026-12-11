@@ -102,7 +102,7 @@ func (f *fakeSysLog) Read(ctx context.Context, q hostlog.Query, w io.Writer) err
 func TestSystemPageHost(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	body := e.do("GET", "/system", nil).Body.String()
+	body := e.do("GET", "/system", nil).Body.String() + e.do("GET", "/system/usage", nil).Body.String() + e.do("GET", "/system/logs", nil).Body.String()
 	for _, want := range []string{"testhost", "Rocky Linux 9.4", "5.14.0-427.el9.x86_64", "2 days 2 hours", "8.0 GiB of 16.0 GiB",
 		"0.50", "1 min · 5 min: 0.25 · 15 min: 0.12", "40.0 GiB free of 100.0 GiB", "enforcing", "v2 (unified)",
 		"System Logs", `<option value="docker.service">`, `formaction="/system/logs/watch" formtarget="_blank"`, `value="native"`, "Download .evtx"} {
@@ -118,7 +118,7 @@ func TestSystemPageHost(t *testing.T) {
 func TestSystemPageLogsUnavailable(t *testing.T) {
 	e := newEnvWith(t, func(o *Options) { o.HostLog = &fakeSysLog{unavailable: errors.New("journalctl was not found")} })
 	e.login()
-	body := e.do("GET", "/system", nil).Body.String()
+	body := e.do("GET", "/system/logs", nil).Body.String()
 	if !strings.Contains(body, "journalctl was not found") || strings.Contains(body, "/system/logs/watch") {
 		t.Error("an unavailable log should show its error instead of the form")
 	}

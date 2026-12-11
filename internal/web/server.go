@@ -200,7 +200,7 @@ func (s *Server) Close() {
 }
 
 func (s *Server) parseTemplates() error {
-	pages := []string{"login", "login_mfa", "login_mfa_setup", "account", "dashboard", "containers", "container_choose", "container_import", "container_new", "container_detail", "images", "image_detail", "image_pull", "volumes", "volume_choose", "volume_new", "volume_detail", "volume_restore", "volume_files", "volume_edit", "compose", "compose_new", "compose_detail", "networks", "network_new", "network_detail", "system", "events", "activity",
+	pages := []string{"login", "login_mfa", "login_mfa_setup", "account", "dashboard", "containers", "container_choose", "container_import", "container_new", "container_detail", "images", "image_detail", "image_pull", "volumes", "volume_choose", "volume_new", "volume_detail", "volume_restore", "volume_files", "volume_edit", "compose", "compose_new", "compose_detail", "networks", "network_new", "network_detail", "system", "system_usage", "system_logs", "system_events",
 		"kube_dashboard", "kube_workloads", "kube_workload", "kube_pods", "kube_pod", "kube_services", "kube_service", "kube_storage", "kube_pvc", "kube_nodes", "kube_node", "kube_cluster_events"}
 	for _, p := range pages {
 		t, err := template.New(p).Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/partials.html", "templates/kube_partials.html", "templates/"+p+".html")
@@ -255,17 +255,20 @@ func (s *Server) Handler() http.Handler {
 	} else {
 		s.registerRuntimeRoutes(authed)
 	}
-	authed.HandleFunc("GET /events/activity", s.handleActivity)
+	authed.HandleFunc("GET /events/activity", redirectTo("/system/events"))
 	authed.HandleFunc("GET /partials/activity", s.handleActivityPartial)
 	authed.HandleFunc("GET /partials/toasts", s.handleToasts)
 	authed.HandleFunc("POST /activity/clear", s.handleActivityClear)
 	authed.HandleFunc("GET /system", s.handleSystem)
+	authed.HandleFunc("GET /system/usage", s.handleSystemUsage)
+	authed.HandleFunc("GET /system/logs", s.handleSystemLogs)
+	authed.HandleFunc("GET /system/events", s.handleActivity)
 	authed.HandleFunc("GET /partials/system", s.handleSystemPartial)
 	authed.HandleFunc("GET /system/licenses", s.handleLicenses)
 	authed.HandleFunc("GET /system/logs/watch", s.handleSysLogsWatch)
 	authed.HandleFunc("GET /system/logs/stream", s.handleSysLogsStream)
 	authed.HandleFunc("GET /system/logs/download", s.handleSysLogsDownload)
-	authed.HandleFunc("GET /events", s.handleEvents)
+	authed.HandleFunc("GET /events", redirectTo("/system/logs"))
 	authed.HandleFunc("GET /partials/events", s.handleEventsPartial)
 	authed.HandleFunc("GET /partials/events/unread", s.handleEventsUnread)
 	authed.HandleFunc("POST /events/read", s.handleEventsRead)
@@ -384,6 +387,17 @@ func redirect(w http.ResponseWriter, r *http.Request, to string) {
 		return
 	}
 	http.Redirect(w, r, to, http.StatusSeeOther)
+}
+
+// redirectTo answers with a permanent redirect to the path to, keeping the
+// query: the old addresses of pages that moved.
+func redirectTo(to string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawQuery != "" {
+			to += "?" + r.URL.RawQuery
+		}
+		http.Redirect(w, r, to, http.StatusMovedPermanently)
+	}
 }
 
 func (s *Server) requireAuth(next http.Handler) http.Handler {
@@ -536,11 +550,13 @@ type page struct {
 	Caps        runtime.Capabilities
 	Flash       *flash
 	Data        any
-	// HasEvents shows the Events page in the navigation, with the number
-	// of unread events.
+	// Tabs are the tabs of the section, shown in the app bar (system.go).
+	Tabs []pageTab
+	// HasEvents: host errors are collected; the System navigation item
+	// shows the number of unread ones.
 	HasEvents    bool
 	EventsUnread int
-	// HasActivity shows the Activity tab of the Events section
+	// HasActivity shows the Events tab of the System section
 	// (activity.go); ActivityRunning the dot of a running entry.
 	HasActivity     bool
 	ActivityRunning bool

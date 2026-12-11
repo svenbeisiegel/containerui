@@ -1,0 +1,56 @@
+{{define "content"}}
+{{$d := .Data}}
+<h1 class="sr-only">System logs</h1>
+{{with $d.Events}}{{$d := .}}
+<section class="panel">
+  <h2>Host errors <span class="muted small">errors of the journal, last 7 days</span></h2>
+  {{/* The page itself answers, so the address bar keeps the filter; htmx takes the list out of it. */}}
+  <form class="events-filter" method="get" action="/system/logs" hx-get="/system/logs" hx-select="#events" hx-target="#events" hx-swap="outerHTML" hx-push-url="true"
+        hx-trigger="submit, change, keyup changed delay:400ms from:#events-q">
+    <label class="field">
+      <span class="field-label">Component</span>
+      <select name="component">
+        <option value="">All components</option>
+        {{range $d.Components}}<option value="{{.Name}}" {{if eq .Name $d.Filter.Component}}selected{{end}}>{{.Name}} ({{.Total}}{{if .Unread}}, {{.Unread}} unread{{end}})</option>{{end}}
+      </select>
+    </label>
+    <label class="field">
+      <span class="field-label">Search</span>
+      <input type="search" id="events-q" name="q" value="{{$d.Filter.Text}}" placeholder="Text in message or component" maxlength="200">
+    </label>
+    <label class="switch"><input type="checkbox" name="unread" value="1" {{if $d.Filter.Unread}}checked{{end}}><span class="track"></span> Unread only</label>
+    <noscript><button type="submit">Filter</button></noscript>
+  </form>
+</section>
+{{template "events_list" $d}}
+{{end}}
+{{with $d.Logs}}
+<section class="panel syslogs">
+  <h2>System Logs <span class="muted small">{{.Label}}</span></h2>
+  {{if .Err}}<div class="flash error" role="alert">{{.Err}}</div>{{else}}
+  <form method="get" action="/system/logs/watch" target="_blank" class="stack">
+    <div class="fields three">
+      <label class="field">
+        <span class="field-label">{{.SelectorLabel}}</span>
+        <select name="sel">{{range .Selectors}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+      </label>
+      <label class="field">
+        <span class="field-label">Priority</span>
+        <select name="prio">{{range .Priorities}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+      </label>
+      <label class="field">
+        <span class="field-label">Time range</span>
+        <select name="since">{{range .Ranges}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+      </label>
+    </div>
+    <div class="actions syslog-actions">
+      <button type="submit" class="primary" formaction="/system/logs/watch" formtarget="_blank">Watch logs</button>
+      <button type="submit" formaction="/system/logs/download" formtarget="_self">Download logs</button>
+      {{with .ExportExt}}<button type="submit" name="format" value="native" formaction="/system/logs/download" formtarget="_self">Download {{.}}</button>{{end}}
+    </div>
+  </form>
+  <p class="muted small">Watching opens a new tab that starts with the last 100 matching entries of the time range and follows new ones. Downloading saves every matching entry of the time range.</p>
+  {{end}}
+</section>
+{{end}}
+{{end}}

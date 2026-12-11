@@ -36,12 +36,13 @@ func newEventsEnv(t *testing.T) (*env, *events.Store) {
 func TestEventsHiddenWithoutStore(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	// The Events section is only the Activity tab, without tabs.
-	if body := e.do("GET", "/", nil).Body.String(); strings.Contains(body, `href="/events"`) || !strings.Contains(body, `href="/events/activity"`) {
-		t.Error("the navigation should link the Activity tab, not the host errors")
+	// The Logs tab has only the system log, no host errors.
+	body := e.do("GET", "/system/logs", nil).Body.String()
+	if strings.Contains(body, "Host errors") || strings.Contains(body, `id="events"`) || !strings.Contains(body, "System Logs") {
+		t.Error("the Logs tab should show the system log and no host errors")
 	}
-	if w := e.do("GET", "/events", nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/events/activity" {
-		t.Errorf("GET /events = %d", w.Code)
+	if strings.Contains(body, `id="events-unread"`) {
+		t.Error("the navigation shows an unread count without events")
 	}
 	if w := e.do("GET", "/partials/events", nil, htmx); w.Code != http.StatusNotFound {
 		t.Errorf("GET /partials/events = %d", w.Code)
@@ -51,13 +52,22 @@ func TestEventsHiddenWithoutStore(t *testing.T) {
 func TestEventsPage(t *testing.T) {
 	e, _ := newEventsEnv(t)
 	body := e.do("GET", "/", nil).Body.String()
-	if !strings.Contains(body, `href="/events"`) || !strings.Contains(body, `title="3 unread"`) {
-		t.Errorf("navigation lacks the Events link with 3 unread:\n%s", body)
+	if !strings.Contains(body, `<span class="nav-label">System</span><span id="events-unread"`) || !strings.Contains(body, `title="3 unread"`) {
+		t.Errorf("navigation lacks the System link with 3 unread:\n%s", body)
 	}
-	w := e.do("GET", "/events", nil)
+	if strings.Contains(body, `<span class="nav-label">Events</span>`) {
+		t.Error("the navigation still has an Events item")
+	}
+	w := e.do("GET", "/system/logs", nil)
 	body = w.Body.String()
 	if w.Code != http.StatusOK || strings.Count(body, `<details class="event unread"`) != 3 {
-		t.Fatalf("GET /events = %d:\n%s", w.Code, body)
+		t.Fatalf("GET /system/logs = %d:\n%s", w.Code, body)
+	}
+	if !strings.Contains(body, "Host errors") || !strings.Contains(body, "System Logs") || strings.Index(body, "Host errors") > strings.Index(body, "System Logs") {
+		t.Error("the Logs tab should show the host errors, then the system log")
+	}
+	if !strings.Contains(body, `action="/system/logs" hx-get="/system/logs"`) {
+		t.Error("the filter does not load the Logs tab")
 	}
 	if strings.Index(body, "network error") > strings.Index(body, "failed to pull") {
 		t.Error("events are not listed newest first")
@@ -138,7 +148,7 @@ func TestEventMultiLine(t *testing.T) {
 		line("m1", 0, "\nError: boom\n    at main (/app/index.js:1:1)"),
 		line("m2", time.Millisecond, "other error"),
 	}, at)
-	body := e.do("GET", "/events", nil).Body.String()
+	body := e.do("GET", "/system/logs", nil).Body.String()
 	if strings.Count(body, `<details class="event unread"`) != 5 || !strings.Contains(body, `<span class="event-text">Error: boom</span><span class="event-more">+1 line</span>`) ||
 		!strings.Contains(body, `<span class="event-text">other error</span></span>`) || !strings.Contains(body, `<span class="event-component mono" title="web">web</span>`) {
 		t.Fatalf("the entries are not one event each:\n%s", body)
@@ -148,16 +158,60 @@ func TestEventMultiLine(t *testing.T) {
 	}
 }
 
-func TestEventsTabs(t *testing.T) {
+// The System section has its tabs in the app bar: Info, System, Logs (with
+// the unread count) and Events; the old addresses of the Events section
+// redirect to the new tabs.
+func TestSystemTabs(t *testing.T) {
 	e, _ := newEventsEnv(t)
-	for path, current := range map[string]string{"/events": `href="/events" aria-current="page">Host errors`, "/events/activity": `href="/events/activity" aria-current="page">Activity`} {
+	for path, current := range map[string]string{
+		"/system":        `<a href="/system" aria-current="page">Info</a>`,
+		"/system/usage":  `<a href="/system/usage" aria-current="page">System</a>`,
+		"/system/logs":   `<a href="/system/logs" aria-current="page">Logs <span class="badge bad" title="3 unread">3</span></a>`,
+		"/system/events": `<a href="/system/events" aria-current="page">Events</a>`,
+	} {
 		body := e.do("GET", path, nil).Body.String()
-		if !strings.Contains(body, `<nav class="tabs" aria-label="Events">`) || !strings.Contains(body, current) {
-			t.Errorf("GET %s: tabs missing or wrong tab current", path)
+		header := body[strings.Index(body, `<header class="appbar">`):strings.Index(body, "</header>")]
+		if !strings.Contains(header, `<nav class="tabs appbar-tabs" aria-label="Sections">`) || !strings.Contains(header, current) {
+			t.Errorf("GET %s: app bar tabs missing or wrong tab current:\n%s", path, header)
+		}
+		if strings.Count(header, `aria-current="page"`) != 1 {
+			t.Errorf("GET %s: not exactly one current tab", path)
+		}
+		if !strings.Contains(body, `<a href="/system" aria-current="page">`) {
+			t.Errorf("GET %s: the System navigation item is not current", path)
+		}
+		if n := strings.Count(body, "<h1"); n != 1 {
+			t.Errorf("GET %s: %d h1 elements, want 1", path, n)
 		}
 	}
-	// The navigation goes to the host errors, which have the unread count.
-	if body := e.do("GET", "/events/activity", nil).Body.String(); !strings.Contains(body, `<a href="/events" aria-current="page">`) || !strings.Contains(body, `<span class="nav-label">Events</span>`) {
-		t.Error("Events navigation item not current on the Activity tab")
+	// Other pages have no tabs.
+	if strings.Contains(e.do("GET", "/containers", nil).Body.String(), "appbar-tabs") {
+		t.Error("the containers page has tabs")
+	}
+	for from, to := range map[string]string{
+		"/events":                  "/system/logs",
+		"/events?component=kernel": "/system/logs?component=kernel",
+		"/events/activity":         "/system/events",
+	} {
+		if w := e.do("GET", from, nil); w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != to {
+			t.Errorf("GET %s = %d → %q, want %s", from, w.Code, w.Header().Get("Location"), to)
+		}
+	}
+	// Without JavaScript, marking events read goes back to the Logs tab.
+	if w := e.post("/events/read", url.Values{"all": {"1"}, "component": {"kernel"}}); w.Header().Get("Location") != "/system/logs?component=kernel" {
+		t.Errorf("mark read return = %v", w.Header())
+	}
+}
+
+// Without host errors and system log there is no Logs tab.
+func TestSystemTabsWithoutLogs(t *testing.T) {
+	e := newEnvWith(t, func(o *Options) { o.HostLog = nil })
+	e.login()
+	body := e.do("GET", "/system", nil).Body.String()
+	if strings.Contains(body, `href="/system/logs"`) || !strings.Contains(body, `href="/system/events"`) {
+		t.Error("the tabs should leave out Logs and keep Events")
+	}
+	if w := e.do("GET", "/system/logs", nil); w.Code != http.StatusNotFound {
+		t.Errorf("GET /system/logs = %d", w.Code)
 	}
 }

@@ -29,7 +29,7 @@ func TestNetworkPagesRender(t *testing.T) {
 	pages := map[string][]string{
 		"/networks":                {`href="/networks/new"`, ">Prune<", `href="/networks/backend"`, "built-in", `href="/containers/shop-web-1"`},
 		"/networks/new":            {"Create Network", `action="/networks"`, "macvlan", "--ipv6"},
-		"/partials/activity":       {`id="activity"`, "No recent activity."},
+		"/partials/activity":       {`id="activity"`, "No recent events."},
 		"/partials/networks":       {`id="networks"`, "backend"},
 		"/networks/backend":        {"172.30.0.0/16", "172.30.0.1", "team", "platform", "Connect a Container", "No containers are connected.", "Inspect", `action="/networks/delete"`},
 		"/networks/bridge":         {"built-in", "web", "Disconnect", "Inspect"},

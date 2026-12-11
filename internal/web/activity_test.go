@@ -53,8 +53,8 @@ func TestActivityNoDrawer(t *testing.T) {
 		if strings.Count(body, `id="toasts"`) != 1 || !strings.Contains(body, `hx-get="/partials/toasts"`) {
 			t.Errorf("GET %s: no toast stack", path)
 		}
-		if !strings.Contains(body, `href="/events/activity"`) {
-			t.Errorf("GET %s: the navigation does not link the activity", path)
+		if !strings.Contains(body, `<span class="nav-label">System</span>`) || strings.Contains(body, `<span class="nav-label">Events</span>`) {
+			t.Errorf("GET %s: the navigation should have System and no Events item", path)
 		}
 	}
 	if w := e.do("GET", "/static/drawer.js", nil); w.Code != http.StatusNotFound {
@@ -65,16 +65,12 @@ func TestActivityNoDrawer(t *testing.T) {
 func TestActivityPage(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	// Without a journal the Events section is the Activity tab.
-	if w := e.do("GET", "/events", nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/events/activity" {
-		t.Errorf("GET /events = %d %v", w.Code, w.Header())
+	body := e.do("GET", "/system/events", nil).Body.String()
+	if !strings.Contains(body, "No recent events.") || !strings.Contains(body, `id="activity"`) || !strings.Contains(body, `<h1 class="sr-only">System events</h1>`) {
+		t.Errorf("empty events page = %s", body)
 	}
-	body := e.do("GET", "/events/activity", nil).Body.String()
-	if !strings.Contains(body, "No recent activity.") || !strings.Contains(body, `id="activity"`) || strings.Contains(body, `class="tabs"`) {
-		t.Errorf("empty activity page = %s", body)
-	}
-	if !strings.Contains(body, `href="/events/activity" aria-current="page"`) {
-		t.Error("the Events navigation item is not current on the Activity tab")
+	if !strings.Contains(body, `<a href="/system/events" aria-current="page">Events</a>`) {
+		t.Error("the Events tab is not current")
 	}
 
 	// Actions on other pages are listed, by kind and user.
@@ -89,12 +85,17 @@ func TestActivityPage(t *testing.T) {
 			t.Errorf("activity misses %q:\n%s", want, a)
 		}
 	}
-	if body := e.do("GET", "/events/activity", nil).Body.String(); !strings.Contains(body, "Pruned unused volumes.") {
+	body = e.do("GET", "/system/events", nil).Body.String()
+	if !strings.Contains(body, "Pruned unused volumes.") {
 		t.Error("the page misses an entry")
+	}
+	// Every entry starts closed.
+	if strings.Count(body, `<details class="job`) != 2 || strings.Contains(body, `" open>`) {
+		t.Error("the entries do not all start closed")
 	}
 
 	// Clear hides the entries for this session until something new happens.
-	if w := e.post("/activity/clear", nil, htmx); !strings.Contains(w.Body.String(), "No recent activity.") {
+	if w := e.post("/activity/clear", nil, htmx); !strings.Contains(w.Body.String(), "No recent events.") {
 		t.Errorf("clear: %s", w.Body.String())
 	}
 	mine, myCSRF := e.cookie, e.csrf
@@ -113,7 +114,7 @@ func TestActivityPage(t *testing.T) {
 	if w := e.post("/activity/clear", url.Values{"return": {"/images?x=1"}}); w.Header().Get("Location") != "/images?x=1" {
 		t.Errorf("clear return = %v", w.Header())
 	}
-	if w := e.post("/activity/clear", url.Values{"return": {"//evil.example/"}}); w.Header().Get("Location") != "/events/activity" {
+	if w := e.post("/activity/clear", url.Values{"return": {"//evil.example/"}}); w.Header().Get("Location") != "/system/events" {
 		t.Errorf("foreign clear return = %v", w.Header())
 	}
 	if w := e.do("POST", "/activity/clear", url.Values{}); w.Code != http.StatusForbidden {

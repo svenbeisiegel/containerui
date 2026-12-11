@@ -40,8 +40,7 @@
       {{if .Caps.Volumes}}<a href="/volumes" {{if eq .Active "volumes"}}aria-current="page"{{end}}>{{template "icon" "volumes"}}<span class="nav-label">Volumes</span></a>{{end}}
       {{if .Caps.Networks}}<a href="/networks" {{if eq .Active "networks"}}aria-current="page"{{end}}>{{template "icon" "networks"}}<span class="nav-label">Networks</span></a>{{end}}
       {{end}}
-      <a href="/system" {{if eq .Active "system"}}aria-current="page"{{end}}>{{template "icon" "system"}}<span class="nav-label">System</span></a>
-      {{if or .HasEvents .HasActivity}}<a href="{{if .HasEvents}}/events{{else}}/events/activity{{end}}" {{if or (eq .Active "events") (eq .Active "activity")}}aria-current="page"{{end}}{{if .Kube}} title="Error events of this host's journal"{{end}}>{{template "icon" "events"}}<span class="nav-label">{{if .Kube}}Host events{{else}}Events{{end}}</span>{{if .HasEvents}}{{template "events_unread" .EventsUnread}}{{end}}{{if .HasActivity}}{{template "activity_running" (dict "Running" .ActivityRunning "OOB" false)}}{{end}}</a>{{end}}
+      <a href="/system" {{if eq .Active "system"}}aria-current="page"{{end}}>{{template "icon" "system"}}<span class="nav-label">System</span>{{if .HasEvents}}{{template "events_unread" .EventsUnread}}{{end}}{{if .HasActivity}}{{template "activity_running" (dict "Running" .ActivityRunning "OOB" false)}}{{end}}</a>
     </nav>
     <div class="sidebar-foot">
       <span class="badge runtime" title="{{if .Kube}}Kubernetes cluster{{else}}Container runtime driver{{end}}">{{.Runtime}}</span>
@@ -53,6 +52,7 @@
     <header class="appbar">
       <button type="button" class="icon-button sidebar-toggle" data-sidebar-open aria-controls="sidebar" aria-expanded="false" aria-label="Open the menu">{{template "icon" "menu"}}</button>
       <span class="appbar-section">{{template "section_label" .}}</span>
+      {{with .Tabs}}{{template "appbar_tabs" .}}{{end}}
       <details class="menu user-menu">
         <summary class="user-chip" aria-label="Account menu of {{.User}}">
           <span class="avatar" aria-hidden="true">{{template "icon" "account"}}</span>
@@ -98,5 +98,14 @@
 {{- if eq . "dashboard"}}Dashboard{{else if eq . "nodes"}}Nodes{{else if eq . "workloads"}}Workloads{{else if eq . "pods"}}Pods
 {{- else if eq . "services"}}Services{{else if eq . "storage"}}Storage{{else if eq . "cluster_events"}}Cluster events
 {{- else if eq . "compose"}}Compose{{else if eq . "containers"}}Containers{{else if eq . "images"}}Images{{else if eq . "volumes"}}Volumes
-{{- else if eq . "networks"}}Networks{{else if eq . "system"}}System{{else if eq . "events"}}Events{{else if eq . "activity"}}Activity
+{{- else if eq . "networks"}}Networks{{else if eq . "system"}}System
 {{- else if eq . "account"}}Account{{end}}{{end}}{{end}}
+
+{{/* appbar_tabs expects []pageTab: the tabs of the section, in the app bar.
+     Their count and dot are as of the page load; those of the navigation
+     update themselves. */}}
+{{define "appbar_tabs"}}
+<nav class="tabs appbar-tabs" aria-label="Sections">
+  {{range .}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{if .Badge}} <span class="badge bad" title="{{.Badge}} unread">{{.Badge}}</span>{{end}}{{if .Running}} <span class="status-dot running nav-dot" title="An action is running"></span>{{end}}</a>{{end}}
+</nav>
+{{end}}
