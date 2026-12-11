@@ -205,7 +205,10 @@ func TestSystemTabs(t *testing.T) {
 
 // Without host errors and system log there is no Logs tab.
 func TestSystemTabsWithoutLogs(t *testing.T) {
-	e := newEnvWith(t, func(o *Options) { o.HostLog = nil })
+	e := newEnv(t)
+	// Options.HostLog nil means the platform's system log, which Linux and
+	// Windows have: take it away after New.
+	e.srv.hostlog = nil
 	e.login()
 	body := e.do("GET", "/system", nil).Body.String()
 	if strings.Contains(body, `href="/system/logs"`) || !strings.Contains(body, `href="/system/events"`) {
