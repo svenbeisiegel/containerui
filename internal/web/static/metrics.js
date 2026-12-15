@@ -1,7 +1,7 @@
 // Dashboard metrics: crosshair and tooltip on the server-rendered line
 // charts. Each chart carries its sample times and formatted values in
 // data-chart (see charts.go). Event delegation keeps it working after htmx
-// replaces the dashboard every 5 s.
+// replaces the dashboard.
 (function () {
   var cache = new WeakMap();
 

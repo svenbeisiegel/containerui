@@ -66,7 +66,7 @@ func TestSystemPartial(t *testing.T) {
 	if !strings.HasPrefix(strings.TrimSpace(body), `<div id="system-live"`) || strings.Contains(body, "<html") {
 		t.Errorf("not just the live block:\n%s", body)
 	}
-	for _, want := range []string{`hx-get="/partials/system?sort=mem" hx-trigger="every 5s"`, "couchdb", `sort=mem" hx-target="#system-live" hx-swap="outerHTML" aria-current="true"`} {
+	for _, want := range []string{`hx-get="/partials/system?sort=mem" hx-trigger="auto-refresh from:body"`, "couchdb", `sort=mem" hx-target="#system-live" hx-swap="outerHTML" aria-current="true"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the partial does not show %q", want)
 		}

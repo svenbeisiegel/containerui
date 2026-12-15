@@ -249,6 +249,18 @@ func TestKubeDetailMissingAndYAML(t *testing.T) {
 	}
 }
 
+// The keep-alive poll is for container runtimes only; the switch is for both.
+func TestKubeAutoRefresh(t *testing.T) {
+	e := newKubeEnv(t, nil)
+	body := e.do("GET", "/pods", nil).Body.String()
+	if !strings.Contains(body, "data-auto-refresh") || !strings.Contains(body, `hx-trigger="auto-refresh from:body"`) {
+		t.Error("the pod list must follow the auto-refresh switch")
+	}
+	if strings.Contains(body, "data-keep-alive") {
+		t.Error("the Kubernetes UI has no runtime to keep alive")
+	}
+}
+
 func TestKubeStateShown(t *testing.T) {
 	cl := seedCluster(t, nil)
 	cl.SetError(kube.ResPods, &kube.Error{Method: "GET", Path: "/api/v1/pods", Status: 403, Reason: "Forbidden", Message: "pods is forbidden"})

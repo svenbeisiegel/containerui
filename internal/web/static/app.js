@@ -48,6 +48,55 @@ document.addEventListener("change", function (e) {
   }, 15000);
 })();
 
+// Auto-refresh: the live sections of a page (lists, dashboard, usage)
+// reload on the "auto-refresh" event, sent every 15 seconds while the
+// switch in the app bar is on. Off is remembered in this browser; other
+// open tabs follow. What an action needs to show its progress and result
+// (toasts, running logs, the *-changed events) does not depend on it.
+(function () {
+  var EVERY = 15000;
+  var KEY = "cui-refresh";
+  var root = document.documentElement;
+  var box = document.querySelector("[data-auto-refresh]");
+  if (!box) return;
+  var timer = null;
+
+  function refresh() { htmx.trigger(document.body, "auto-refresh"); }
+  function apply(on) {
+    box.checked = on;
+    root.classList.toggle("refresh-off", !on); // set by theme.js on load
+    clearInterval(timer);
+    timer = on ? setInterval(refresh, EVERY) : null;
+  }
+
+  box.addEventListener("change", function () {
+    try {
+      if (box.checked) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, "off");
+    } catch (_) { /* not stored: this page only */ }
+    apply(box.checked);
+    if (box.checked) refresh();
+  });
+  window.addEventListener("storage", function (e) {
+    if (e.key === KEY || e.key === null) apply(e.newValue !== "off");
+  });
+  apply(!root.classList.contains("refresh-off"));
+})();
+
+// Every page of a container runtime tells the server that it is open, right
+// away and every 5 seconds, whatever the auto-refresh switch says: wslc
+// stops its session after ~25s idle, and the metrics are sampled more often
+// while a dashboard is open. Nothing on the page changes.
+(function () {
+  if (!document.body.hasAttribute("data-keep-alive")) return;
+  var url = "/partials/alive" + (document.getElementById("dashboard") ? "?dashboard=1" : "");
+  function ping() {
+    fetch(url, { credentials: "same-origin", cache: "no-store" }).catch(function () {});
+  }
+  ping();
+  setInterval(ping, 5000);
+})();
+
 // Forms marked data-file-load: "Open file…" (data-file-open) or dropping a
 // file onto data-file-drop loads its text into the data-file-target textarea.
 (function () {

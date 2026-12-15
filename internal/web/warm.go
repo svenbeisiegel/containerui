@@ -17,7 +17,8 @@ const (
 // warmer starts a background runtime warm-up when someone is about to log in,
 // so a backend that went cold while idle is ready when the dashboard loads.
 // wslc ends its session after roughly 25-30s without commands, so the login
-// page also pings /login/warm while it is open (see app.js).
+// page also pings /login/warm while it is open, and every page after it
+// /partials/alive (see app.js).
 // It runs at most once per interval and never twice concurrently.
 type warmer struct {
 	rt       runtime.Runtime
@@ -33,6 +34,19 @@ type warmer struct {
 // kick starts a warm-up unless one is running or ran recently. It reports
 // whether a warm-up was started.
 func (w *warmer) kick() bool {
+	return w.run(func(ctx context.Context) error { return runtime.WarmUp(ctx, w.rt) })
+}
+
+// ping keeps a warm runtime awake with its cheapest call, the container
+// list. It shares the rate limit with kick.
+func (w *warmer) ping() bool {
+	return w.run(func(ctx context.Context) error {
+		_, err := w.rt.ListContainers(ctx, runtime.ListContainersOpts{All: true})
+		return err
+	})
+}
+
+func (w *warmer) run(f func(context.Context) error) bool {
 	if w.interval < 0 {
 		return false
 	}
@@ -48,7 +62,7 @@ func (w *warmer) kick() bool {
 		ctx, cancel := context.WithTimeout(context.Background(), warmTimeout)
 		defer cancel()
 		start := time.Now()
-		err := runtime.WarmUp(ctx, w.rt)
+		err := f(ctx)
 		w.mu.Lock()
 		w.running = false
 		w.mu.Unlock()

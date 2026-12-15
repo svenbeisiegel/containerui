@@ -27,7 +27,7 @@ func (e *env) toasts() *httpResult {
 	if w.Code != http.StatusOK {
 		e.t.Fatalf("GET toasts = %d", w.Code)
 	}
-	return &httpResult{Body: w.Body.String(), Trigger: w.Header().Get("HX-Trigger")}
+	return &httpResult{Body: w.Body.String(), Trigger: w.Header().Get("HX-Trigger-After-Settle")}
 }
 
 type httpResult struct{ Body, Trigger string }
@@ -218,7 +218,7 @@ func TestToasts(t *testing.T) {
 	e.post("/images/pull", url.Values{"ref": {"alpine:3"}})
 	e.jobs.Wait()
 	r = e.toasts()
-	if !strings.Contains(r.Body, "alpine:3") || !strings.Contains(r.Trigger, "images-changed") {
+	if !strings.Contains(r.Body, "alpine:3") || !strings.Contains(r.Trigger, "containers-changed, images-changed") {
 		t.Errorf("toast after pull = %q %s", r.Trigger, r.Body)
 	}
 

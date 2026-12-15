@@ -282,6 +282,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) registerRuntimeRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /{$}", s.handleDashboard)
 	m.HandleFunc("GET /partials/dashboard", s.handleDashboardPartial)
+	m.HandleFunc("GET /partials/alive", s.handleAlive)
 	m.HandleFunc("GET /containers", s.handleContainers)
 	m.HandleFunc("GET /partials/containers", s.handleContainersPartial)
 	m.HandleFunc("GET /containers/new", s.handleContainerNew)
@@ -652,6 +653,18 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 // no session; the warmer's rate limit bounds the work it can cause.
 func (s *Server) handleWarm(w http.ResponseWriter, r *http.Request) {
 	s.warm.kick()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleAlive answers the silent poll of every page (app.js): it keeps the
+// runtime awake while the UI is open and, from the dashboard, tells the
+// metrics sampler that someone is looking. It does not depend on the
+// pages' auto-refresh, which the user can switch off.
+func (s *Server) handleAlive(w http.ResponseWriter, r *http.Request) {
+	s.warm.ping()
+	if r.URL.Query().Get("dashboard") != "" && s.metrics != nil && s.caps().Stats {
+		s.metrics.touch()
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

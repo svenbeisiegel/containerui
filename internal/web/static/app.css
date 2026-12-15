@@ -238,8 +238,16 @@ body.app {
 .icon-button:hover { background: var(--soft); border-color: transparent; color: var(--accent); }
 .icon-button.sidebar-toggle { display: none; }
 
+/* Auto-refresh switch (layout.html). theme.js sets .refresh-off before the
+   first paint, so a switch that is off does not slide there on load. */
+.refresh-switch { margin-left: auto; flex: none; gap: .5rem; font-size: .88rem; color: var(--muted); white-space: nowrap; }
+.refresh-switch .track { width: 2.2rem; height: 1.25rem; }
+.refresh-switch .track::after { width: calc(1.25rem - 6px); height: calc(1.25rem - 6px); }
+.refresh-switch input:checked + .track::after { transform: translateX(.95rem); }
+.refresh-off .refresh-switch input + .track { background: var(--border-strong); }
+.refresh-off .refresh-switch input + .track::after { transform: none; }
+
 /* User menu (layout.html): account, theme, sign out. */
-.user-menu { margin-left: auto; }
 .user-chip {
   display: flex; align-items: center; gap: .55rem; cursor: pointer; list-style: none;
   height: 40px; padding: 0 .55rem 0 .3rem; border-radius: 999px;
@@ -993,7 +1001,7 @@ ul.kv { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; ove
   .card-icon { width: 30px; height: 30px; top: .75rem; right: .75rem; border-radius: 8px; }
   .card-icon svg.icon { width: 17px; height: 17px; }
   .card:has(.card-icon) .num { padding-right: 2.2rem; }
-  .user-name { display: none; }
+  .user-name, .refresh-label { display: none; }
   .user-chip { padding-right: .4rem; }
   .grid2 { grid-template-columns: 1fr; }
   .tag-form { position: static; margin-top: .35rem; box-shadow: none; }

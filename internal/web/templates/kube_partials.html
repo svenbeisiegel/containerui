@@ -126,7 +126,7 @@
 
 {{/* ---------- dashboard ---------- */}}
 {{define "kube_dashboard_body"}}
-<div id="dashboard" hx-get="/partials/dashboard" hx-trigger="every 10s" hx-swap="outerHTML">
+<div id="dashboard" hx-get="/partials/dashboard" hx-trigger="auto-refresh from:body" hx-swap="outerHTML">
   {{template "kube_state" .State}}
   <section class="cards">
     <a class="card" href="/nodes">
@@ -198,7 +198,7 @@
 
 {{/* ---------- list bodies (kubeListPage) ---------- */}}
 {{define "kube_workloads_body"}}
-<section id="list" class="panel" hx-get="/partials/workloads?{{.NS.Q}}" hx-trigger="every 10s" hx-swap="outerHTML">
+<section id="list" class="panel" hx-get="/partials/workloads?{{.NS.Q}}" hx-trigger="auto-refresh from:body" hx-swap="outerHTML">
   {{template "kube_state" .State}}
   {{$runs := .Data.Runs}}{{$all := not .NS.Selected}}
   <div class="table-wrap"><table>
@@ -225,7 +225,7 @@
 {{end}}
 
 {{define "kube_pods_body"}}
-<section id="list" class="panel" hx-get="/partials/pods?{{.NS.Q}}" hx-trigger="every 10s" hx-swap="outerHTML">
+<section id="list" class="panel" hx-get="/partials/pods?{{.NS.Q}}" hx-trigger="auto-refresh from:body" hx-swap="outerHTML">
   {{template "kube_state" .State}}
   {{template "kube_pods_table" (dict "Pods" .Data.Pods "ShowNS" (not .NS.Selected) "ShowNode" true "ShowOwner" true "Empty" (print "No pods" (or (and .NS.Selected (print " in namespace " .NS.Selected)) "") "."))}}
   {{if .Data.ShowAll}}<p class="footnote"><a href="/pods?ns={{or .NS.Selected "all"}}">Hide finished pods</a></p>
@@ -234,7 +234,7 @@
 {{end}}
 
 {{define "kube_services_body"}}
-<section id="list" hx-get="/partials/services?{{.NS.Q}}" hx-trigger="every 10s" hx-swap="outerHTML">
+<section id="list" hx-get="/partials/services?{{.NS.Q}}" hx-trigger="auto-refresh from:body" hx-swap="outerHTML">
   {{template "kube_state" .State}}
   {{$all := not .NS.Selected}}
   <section class="panel">
@@ -283,7 +283,7 @@
 {{end}}
 
 {{define "kube_storage_body"}}
-<section id="list" hx-get="/partials/storage?{{.NS.Q}}" hx-trigger="every 10s" hx-swap="outerHTML">
+<section id="list" hx-get="/partials/storage?{{.NS.Q}}" hx-trigger="auto-refresh from:body" hx-swap="outerHTML">
   {{template "kube_state" .State}}
   {{$all := not .NS.Selected}}
   <section class="panel">
@@ -353,7 +353,7 @@
 {{end}}
 
 {{define "kube_nodes_body"}}
-<section id="list" class="panel" hx-get="/partials/nodes" hx-trigger="every 10s" hx-swap="outerHTML">
+<section id="list" class="panel" hx-get="/partials/nodes" hx-trigger="auto-refresh from:body" hx-swap="outerHTML">
   {{template "kube_state" .State}}
   <div class="table-wrap"><table>
     <thead><tr><th>Name</th><th>Status</th><th class="wide-only">Roles</th><th class="wide-only">Internal IP</th><th>Pods</th><th class="wide-only">CPU</th><th class="wide-only">Memory</th><th class="wide-only">Version</th><th class="wide-only">OS</th><th class="right">Age</th></tr></thead>
@@ -380,7 +380,7 @@
 {{end}}
 
 {{define "kube_cluster_events_body"}}
-<section id="list" class="panel" hx-get="/partials/cluster-events?{{.NS.Q}}" hx-trigger="every 10s" hx-swap="outerHTML">
+<section id="list" class="panel" hx-get="/partials/cluster-events?{{.NS.Q}}" hx-trigger="auto-refresh from:body" hx-swap="outerHTML">
   {{template "kube_state" .State}}
   {{template "kube_events_table" (dict "Events" .Data.Events "ShowObject" true "ShowNS" (not .NS.Selected) "Empty" (print "No " (or (and .Data.Warnings "warning ") "") "events. The API server keeps events for about an hour."))}}
   {{if gt .Data.Total (len .Data.Events)}}<p class="footnote">Showing the newest {{len .Data.Events}} of {{.Data.Total}}.</p>{{end}}

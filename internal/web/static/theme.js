@@ -1,5 +1,5 @@
 // Runs synchronously in <head>, before the first paint, so neither the theme
-// nor the sidebar width jumps on load.
+// nor the sidebar width nor the auto-refresh switch jumps on load.
 //
 // Theme: the stored choice (localStorage "cui-theme": "light" or "dark";
 // absent means "system") is resolved to data-theme="light|dark" on <html>,
@@ -7,6 +7,7 @@
 // a change of the OS setting is followed live. ui.js changes the choice.
 //
 // Sidebar: localStorage "cui-sidebar" = "collapsed" narrows it to icons.
+// Auto-refresh: localStorage "cui-refresh" = "off" stops it (app.js).
 (function () {
   var root = document.documentElement;
   var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -28,4 +29,5 @@
   window.cuiApplyTheme = apply;
 
   if (stored("cui-sidebar") === "collapsed") root.classList.add("sidebar-collapsed");
+  if (stored("cui-refresh") === "off") root.classList.add("refresh-off");
 })();

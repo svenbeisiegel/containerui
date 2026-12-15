@@ -269,8 +269,8 @@ type toastEntry struct {
 	Left int64
 }
 
-// refreshKinds are the job kinds whose end changes the images and compose
-// views, which reload when a poll sees one finish.
+// refreshKinds are the job kinds whose end changes the containers, images
+// and compose views, which reload when a poll sees one finish.
 var refreshKinds = []string{pullJobKind, composeJobKind, jobRecreate}
 
 // handleToasts renders the toasts of the user's activity entries that
@@ -314,7 +314,11 @@ func (s *Server) handleToasts(w http.ResponseWriter, r *http.Request) {
 		sess.Set(sessToastSeen, last)
 	}
 	if len(done) > 0 {
-		addTrigger(w, "images-changed, compose-changed")
+		// After the settle: a list that the action's own response replaced
+		// just now listens only once htmx settled it, and a fast job can be
+		// done by then. Nothing else reloads the list when the auto-refresh
+		// is off.
+		w.Header().Set("HX-Trigger-After-Settle", "containers-changed, images-changed, compose-changed")
 	}
 	s.renderPartial(w, "toasts", v)
 }

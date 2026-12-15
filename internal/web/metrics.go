@@ -23,7 +23,7 @@ const (
 	// unless the last result is newer than this.
 	diskMinGap = time.Minute
 	// viewerMin is how long a viewer counts as present after the dashboard
-	// was last rendered (it polls every 5s), at least 3 dashboard
+	// last reported (its page polls /partials/alive every 5s), at least 3 dashboard
 	// intervals.
 	viewerMin = 30 * time.Second
 )
@@ -129,7 +129,7 @@ func (m *metricsSampler) viewing() bool {
 	return !m.lastTouch.IsZero() && m.now().Sub(m.lastTouch) <= max(3*m.fast, viewerMin)
 }
 
-// touch records that the dashboard was rendered. A viewer arriving makes
+// touch records that the dashboard was rendered or is still open. A viewer arriving makes
 // the sampler take a sample right away and then sample every fast
 // interval.
 func (m *metricsSampler) touch() {

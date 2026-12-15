@@ -7,7 +7,11 @@ plugged in. It drives the **WSL container CLI (`wslc`)**, **docker** or
 
 Features:
 
-- **Dashboard** (refreshes every 5 s): the number of containers, images,
+- **Auto-refresh**: lists, dashboards and usage figures reload every 15
+  seconds. The *Auto-refresh* switch next to the user menu stops that, for
+  this browser (`localStorage`); *Refresh* and the results of your own
+  actions still update the page.
+- **Dashboard** (refreshes every 15 s): the number of containers, images,
   volumes, networks and compose projects, and the running containers with
   their current CPU, RAM and disk I/O. On docker and podman it also shows
   **container metrics**: CPU usage, RAM usage and disk I/O (read + write) of
@@ -695,8 +699,9 @@ this where it can:
 - Opening the sign-in page starts a background warm-up, and the page keeps
   the session alive (one cheap list call every 15 s, for at most 10 minutes)
   while the user types. Warm-ups run at most once every 10 seconds.
-- While a dashboard or container list is open, its 5-second refresh keeps the
-  session warm anyway.
+- While any page of the UI is open, a silent request every 5 seconds keeps the
+  session warm (at most one container list call every 10 s). It also runs with
+  auto-refresh switched off.
 
 The VM is never kept running when nobody has the UI open.
 

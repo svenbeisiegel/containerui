@@ -213,7 +213,7 @@
 
 {{/* ---------- dashboard ---------- */}}
 {{define "dashboard_body"}}
-<div id="dashboard" hx-get="/partials/dashboard" hx-trigger="every 5s" hx-swap="outerHTML">
+<div id="dashboard" hx-get="/partials/dashboard" hx-trigger="auto-refresh from:body" hx-swap="outerHTML">
   <section class="cards">
     <a class="card" href="/containers">
       <span class="card-icon">{{template "icon" "containers"}}</span>
@@ -419,7 +419,7 @@
 {{end}}
 
 {{define "containers_table"}}
-<section id="containers" class="panel" hx-get="/partials/containers" hx-trigger="every 5s" hx-swap="outerHTML">
+<section id="containers" class="panel" hx-get="/partials/containers" hx-trigger="auto-refresh from:body, containers-changed from:body" hx-swap="outerHTML">
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
     <thead><tr>{{template "bulk_all" (dict "Scope" "containers")}}<th>Name</th><th class="wide-only">Image</th><th class="wide-only">Ports</th><th class="wide-only">Created</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
@@ -565,12 +565,12 @@
 
 {{/* ---------- activity (System → Events) and toasts ---------- */}}
 {{/* activity_list (activityView) polls every second while an entry runs,
-     else now and then for the actions of other users, and reloads when an
+     else with the auto-refresh for the actions of other users, and reloads when an
      action records one. app.js keeps the entries the user opened or
      closed that way and follows a running log. */}}
 {{define "activity_list"}}
 <section id="activity" class="panel" hx-get="/partials/activity" hx-swap="outerHTML"
-         hx-trigger="{{if .AnyRunning}}every 1s{{else}}every 15s{{end}}, activity-recorded from:body">
+         hx-trigger="{{if .AnyRunning}}every 1s{{else}}auto-refresh from:body{{end}}, activity-recorded from:body">
   <div class="panel-head">
     <h2>Events <span class="muted small">recent actions of all users</span></h2>
     <div class="actions">
@@ -800,7 +800,7 @@
 {{end}}
 
 {{define "compose_table"}}
-<section id="compose" class="panel" hx-get="/partials/compose" hx-trigger="every 5s, compose-changed from:body" hx-swap="outerHTML">
+<section id="compose" class="panel" hx-get="/partials/compose" hx-trigger="auto-refresh from:body, compose-changed from:body" hx-swap="outerHTML">
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{end}}
   <div class="table-wrap"><table>
     <thead><tr>{{template "bulk_all" (dict "Scope" "compose")}}<th>Project</th><th class="wide-only">Services</th><th class="wide-only">Compose file</th><th class="right"><span class="wide-only">Actions</span></th></tr></thead>
@@ -849,7 +849,7 @@
 
 {{/* compose_project expects composeDetailView. */}}
 {{define "compose_project"}}
-<div id="compose-project" hx-get="/partials/compose/{{.Project.Name}}" hx-trigger="every 5s, compose-changed from:body" hx-swap="outerHTML">
+<div id="compose-project" hx-get="/partials/compose/{{.Project.Name}}" hx-trigger="auto-refresh from:body, compose-changed from:body" hx-swap="outerHTML">
   {{if .Err}}<div class="flash error">{{.Err}}</div>{{else}}
   {{$v := .}}{{$p := .Project}}
   <div class="cards stat-cards">
@@ -1027,9 +1027,9 @@
 {{define "usage_bar"}}<svg class="usage {{usageClass .}}" viewBox="0 0 100 1" preserveAspectRatio="none" role="meter" aria-label="{{printf "%.0f" .}}% used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{printf "%.0f" .}}"><rect class="track" width="100" height="1"/><rect class="fill" width="{{printf "%.1f" .}}" height="1"/></svg>{{end}}
 
 {{/* system_live expects systemLive: the System tab's usage numbers,
-     disks and busiest processes, refreshed every 5 seconds. */}}
+     disks and busiest processes; reloads with the auto-refresh (app.js). */}}
 {{define "system_live"}}{{$h := .Host}}{{$sort := .Sort}}
-<div id="system-live" hx-get="/partials/system?sort={{$sort}}" hx-trigger="every 5s" hx-swap="outerHTML">
+<div id="system-live" hx-get="/partials/system?sort={{$sort}}" hx-trigger="auto-refresh from:body" hx-swap="outerHTML">
 {{if not (or $h.HasCPUUsage $h.MemTotal $h.ContainerDisk $h.Procs $h.HasLoad $h.Disks)}}<section class="panel"><p class="empty">This platform reports no usage figures.</p></section>{{end}}
 <div class="cards stat-cards system-cards">
   {{if $h.HasCPUUsage}}<div class="card"><span class="label">CPU</span><span class="num">{{percent $h.CPUUsage}}</span>{{template "usage_bar" $h.CPUUsage}}<span class="sub">of {{$h.CPUs}} logical CPU{{if ne $h.CPUs 1}}s{{end}}</span></div>{{end}}
