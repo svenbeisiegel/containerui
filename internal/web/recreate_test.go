@@ -62,12 +62,14 @@ func TestEditContainer(t *testing.T) {
 		t.Fatalf("recreated container = %+v", c)
 	}
 	page := e.do("GET", "/containers/web", nil).Body.String()
-	if strings.Contains(page, `class="flash`) || !strings.Contains(page, "succeeded") {
-		t.Error("detail page shows a flash or not the finished job")
+	// The job is shown by its toast and under Events, not on the page.
+	for _, bad := range []string{`class="flash`, `class="job`, "succeeded", "/recreated"} {
+		if strings.Contains(page, bad) {
+			t.Errorf("detail page after the recreate contains %q", bad)
+		}
 	}
-	// The poll after the job finished reloads the page.
-	if w := e.do("GET", "/partials/containers/web/job?poll=1", nil, htmx); w.Header().Get("HX-Refresh") != "true" {
-		t.Errorf("job partial headers = %v", w.Header())
+	if a := e.activity(); !strings.Contains(a, `class="job succeeded"`) {
+		t.Errorf("events miss the finished recreate:\n%s", a)
 	}
 	if !strings.Contains(e.logs.String(), "container recreated") {
 		t.Error("recreate not logged")
@@ -428,7 +430,8 @@ func TestContainerMenuByState(t *testing.T) {
 }
 
 // A container page loaded while a recreate renames the old container away
-// (listed, but gone by inspect) shows the job, not "not found".
+// (listed, but gone by inspect) does not say "not found"; it polls,
+// without showing the job, and reloads once the job is done.
 func TestContainerDetailDuringRecreate(t *testing.T) {
 	e := newEnv(t)
 	e.login()
@@ -454,8 +457,18 @@ func TestContainerDetailDuringRecreate(t *testing.T) {
 	if notFound() {
 		t.Error("not found shown while the recreate job runs")
 	}
+	const poll = "/partials/containers/web/recreated"
+	if body := e.do("GET", "/containers/web", nil).Body.String(); !strings.Contains(body, `<div hidden hx-get="`+poll+`"`) || strings.Contains(body, `class="job`) {
+		t.Error("detail page during the recreate does not poll, or shows the job")
+	}
+	if w := e.do("GET", poll, nil, htmx); w.Code != http.StatusNoContent || w.Header().Get("HX-Refresh") != "" {
+		t.Errorf("poll while the job runs = %d %v", w.Code, w.Header())
+	}
 	close(release)
 	e.jobs.Wait()
+	if w := e.do("GET", poll, nil, htmx); w.Header().Get("HX-Refresh") != "true" {
+		t.Errorf("poll after the job finished = %d %v", w.Code, w.Header())
+	}
 	if !notFound() {
 		t.Error("inspect error after the recreate job finished is not shown")
 	}

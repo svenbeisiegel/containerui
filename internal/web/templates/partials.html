@@ -629,27 +629,6 @@
 </div>
 {{end}}
 
-{{/* ---------- container recreate (edit / recreate / image update) ---------- */}}
-{{/* recreate_job expects recreateJobView. */}}
-{{define "recreate_job"}}
-<div id="recreate-job" {{if and .Job (not .Job.Done)}}hx-get="/partials/containers/{{.Name}}/job?poll=1" hx-trigger="every 1s" hx-swap="outerHTML"{{end}}>
-  {{with .Job}}
-  <section class="panel">
-    <details class="job {{.Status}}" {{if not .Done}}open{{end}}>
-      <summary>
-        <span class="badge {{if eq .Status "running"}}warn{{else if eq .Status "succeeded"}}ok{{else}}bad{{end}}">{{if eq .Status "running"}}recreating{{else}}{{.Status}}{{end}}</span>
-        <span>Recreate <span class="mono">{{.Target}}</span></span>
-        <span class="muted small">started {{ago .Started}} by {{.Owner}}</span>
-      </summary>
-      {{if .Error}}<div class="flash error">{{.Error}}</div>{{end}}
-      {{if .Lines}}<pre class="log">{{range .Lines}}{{.}}
-{{end}}</pre>{{end}}
-    </details>
-  </section>
-  {{end}}
-</div>
-{{end}}
-
 {{/* ---------- volumes ---------- */}}
 {{define "volume_users"}}{{range $i, $c := .}}{{if $i}}, {{end}}<a href="/containers/{{$c}}">{{$c}}</a>{{else}}<span class="muted">–</span>{{end}}{{end}}
 

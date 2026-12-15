@@ -298,7 +298,7 @@ func (s *Server) registerRuntimeRoutes(m *http.ServeMux) {
 	m.HandleFunc("POST /containers/{id}/edit", s.handleContainerEditSave)
 	m.HandleFunc("POST /containers/{id}/update", s.handleContainerUpdate)
 	m.HandleFunc("POST /containers/{id}/recreate", s.handleContainerRecreate)
-	m.HandleFunc("GET /partials/containers/{id}/job", s.handleRecreateJobPartial)
+	m.HandleFunc("GET /partials/containers/{id}/recreated", s.handleRecreatedPoll)
 	m.HandleFunc("GET /containers/{id}/terminal", s.handleTerminalPage)
 	m.HandleFunc("GET /containers/{id}/terminal/ws", s.handleTerminalWS)
 	m.HandleFunc("GET /containers/{id}/attach", s.handleAttachPage)

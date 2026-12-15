@@ -170,8 +170,9 @@ type containerDetailView struct {
 	// Updates lists the newer images the update check found; the
 	// container list's menu offers to update to them.
 	Updates []updates.Candidate
-	// Job is the running or recent recreate job of the container.
-	Job *recreateJobView
+	// Recreating is the container's name while a recreate of it runs; the
+	// page reloads once it is done.
+	Recreating string
 	// ImageRef: the repo@digest of the superseded image the container
 	// runs, when the runtime lists it by image ID.
 	ImageRef string
@@ -205,16 +206,16 @@ func (s *Server) handleContainerDetail(w http.ResponseWriter, r *http.Request) {
 	if v.Container != nil {
 		name = v.Container.Name
 	}
-	if j := s.recreateJob(name); j != nil {
-		v.Job = &recreateJobView{Name: name, Job: j}
-	}
-	if v.Job != nil && !v.Job.Job.Done() && errors.Is(inspectErr, runtime.ErrNotFound) {
-		// A running recreate renamed the old container away after it was
-		// listed; the job panel reloads the page once it is done.
-		v.Err = ""
+	if s.recreateBusy(name) {
+		v.Recreating = name
+		if errors.Is(inspectErr, runtime.ErrNotFound) {
+			// The recreate renamed the old container away after it was
+			// listed; the page reloads once it is done.
+			v.Err = ""
+		}
 	}
 	if v.Container == nil && v.Inspect == "" {
-		if v.Job != nil {
+		if v.Recreating != "" {
 			// Between removing the old and creating the new container.
 			v.Err = ""
 		} else {

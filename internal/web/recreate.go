@@ -6,10 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
-	"time"
 
-	"github.com/svenbeisiegel/containerui/internal/jobs"
 	"github.com/svenbeisiegel/containerui/internal/runtime"
 	"github.com/svenbeisiegel/containerui/internal/updates"
 )
@@ -17,13 +16,10 @@ import (
 // Editing a container and updating its image both recreate it: the old
 // container is replaced by one created from the (changed) settings read
 // back from inspect. This runs as a background job ("recreate") whose
-// target is the container's name, shown on the container page.
+// target is the container's name, shown as a toast and under System →
+// Events.
 
-const (
-	jobRecreate = "recreate"
-	// recentJob is how long a finished recreate job stays on the page.
-	recentJob = 10 * time.Minute
-)
+const jobRecreate = "recreate"
 
 // recreateSource reads a container's settings for recreating it. Options
 // the runtime cannot set are dropped and listed in Lost.
@@ -74,20 +70,11 @@ func (s *Server) dropUnsupported(src *runtime.RecreateSource) {
 	}
 }
 
-// recreateJob returns the running or recently finished recreate job of
-// the container with this name.
-func (s *Server) recreateJob(name string) *jobs.Job {
-	for _, j := range s.jobs.List(jobRecreate) {
-		if j.Target == name && (!j.Done() || time.Since(j.Finished) < recentJob) {
-			return &j
-		}
-	}
-	return nil
-}
-
+// recreateBusy reports whether a recreate of one of the containers with
+// these names is running.
 func (s *Server) recreateBusy(names ...string) bool {
-	for _, n := range names {
-		if j := s.recreateJob(n); j != nil && !j.Done() {
+	for _, j := range s.jobs.List(jobRecreate) {
+		if !j.Done() && slices.Contains(names, j.Target) {
 			return true
 		}
 	}
@@ -294,19 +281,12 @@ func (s *Server) recreateAnswer(w http.ResponseWriter, r *http.Request, what, to
 	redirect(w, r, to)
 }
 
-// ---- job progress ----
-
-type recreateJobView struct {
-	Name string
-	Job  *jobs.Job
-}
-
-func (s *Server) handleRecreateJobPartial(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("id")
-	j := s.recreateJob(name)
-	if j != nil && j.Done() && r.URL.Query().Get("poll") == "1" && isHTMX(r) {
-		// The job just finished: reload the page to show the new container.
+// handleRecreatedPoll is polled by a container page opened while the
+// container is being recreated: once that is done it reloads the page to
+// show the new container.
+func (s *Server) handleRecreatedPoll(w http.ResponseWriter, r *http.Request) {
+	if !s.recreateBusy(r.PathValue("id")) {
 		w.Header().Set("HX-Refresh", "true")
 	}
-	s.renderPartial(w, "recreate_job", recreateJobView{Name: name, Job: j})
+	w.WriteHeader(http.StatusNoContent)
 }
