@@ -225,8 +225,13 @@ func (u *importStore) add(id string, start, end int64, body io.Reader) error {
 	case have != start:
 		return errOutOfStep
 	}
-	f, err := os.OpenFile(u.path(id, "archive"), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	// Not O_APPEND: Windows cannot truncate a file opened that way.
+	f, err := os.OpenFile(u.path(id, "archive"), os.O_WRONLY|os.O_CREATE, 0o600)
 	if err != nil {
+		return err
+	}
+	if _, err := f.Seek(start, io.SeekStart); err != nil {
+		_ = f.Close()
 		return err
 	}
 	n, err := io.Copy(f, io.LimitReader(body, end-start))
