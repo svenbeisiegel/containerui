@@ -394,10 +394,11 @@ func redirect(w http.ResponseWriter, r *http.Request, to string) {
 // query: the old addresses of pages that moved.
 func redirectTo(to string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		target := to // to is shared by all requests
 		if r.URL.RawQuery != "" {
-			to += "?" + r.URL.RawQuery
+			target += "?" + r.URL.RawQuery
 		}
-		http.Redirect(w, r, to, http.StatusMovedPermanently)
+		http.Redirect(w, r, target, http.StatusMovedPermanently)
 	}
 }
 
