@@ -330,3 +330,19 @@ kubernetes:
 		}
 	}
 }
+
+func TestUploadDirs(t *testing.T) {
+	dir := t.TempDir()
+	cfg := Default()
+	cfg.Dir = dir
+	if got, want := cfg.ImageUploadDir(), filepath.Join(dir, "image-uploads"); got != want {
+		t.Errorf("image uploads %q, want %q", got, want)
+	}
+	if got, want := cfg.VolumeUploadDir(), filepath.Join(dir, "volume-uploads"); got != want {
+		t.Errorf("volume uploads %q, want %q", got, want)
+	}
+	cfg.Runtime.ImageUploadDir = "big/images"
+	if got, want := cfg.ImageUploadDir(), filepath.Join(dir, "big", "images"); got != want {
+		t.Errorf("image uploads %q, want %q", got, want)
+	}
+}

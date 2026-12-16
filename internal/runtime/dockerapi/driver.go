@@ -18,7 +18,7 @@ import (
 // Driver is the docker or podman CLI driver with the calls that are made
 // often or run long going through the Engine API: Info, the lists, inspect
 // (docker; podman's CLI prints its own inspect format, which the UI reads),
-// logs, pulls, terminals, attaching to containers with a TTY and resource
+// logs, pulls, image loads, terminals, attaching to containers with a TTY and resource
 // usage. Everything else, and every call while the socket cannot be used,
 // goes to the embedded CLI driver.
 type Driver struct {
@@ -38,6 +38,7 @@ var (
 	_ runtime.Composer       = (*Driver)(nil)
 	_ runtime.VolumeArchiver = (*Driver)(nil)
 	_ runtime.VolumeBrowser  = (*Driver)(nil)
+	_ runtime.ImageLoader    = (*Driver)(nil)
 )
 
 // Options configure Wrap.
@@ -105,11 +106,11 @@ func esc(s string) string { return url.PathEscape(s) }
 
 func (d *Driver) Info(ctx context.Context) (runtime.Info, error) {
 	return read(d, ctx, func(ctx context.Context) (runtime.Info, error) {
-		var v struct{ Version string }
+		var v struct{ Version, Os, Arch string }
 		if err := d.api.get(ctx, "/version", &v); err != nil {
 			return runtime.Info{Driver: d.Name()}, opError("version", err)
 		}
-		return runtime.Info{Driver: d.Name(), Version: v.Version}, nil
+		return runtime.Info{Driver: d.Name(), Version: v.Version, Platform: v.Os + "/" + v.Arch}, nil
 	}, d.Driver.Info)
 }
 

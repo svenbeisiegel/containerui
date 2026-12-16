@@ -19,6 +19,7 @@ var funcs = template.FuncMap{
 	"hasErrors":   compose.HasErrors,
 	"ago":         ago,
 	"join":        strings.Join,
+	"inc":         func(i int) int { return i + 1 },
 	"runClass":    runClass,
 	"health":      health,
 	"healthClass": healthClass,

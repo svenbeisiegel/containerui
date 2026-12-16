@@ -1,0 +1,114 @@
+{{define "head"}}<script src="/static/imageimport.js" defer></script>{{end}}
+{{define "content"}}
+{{$v := .Data}}
+<div class="page-head">
+  <div class="title-row">{{template "back_button" (or (and $v.Upload "/images/import") "/images")}}<h1>Import Images</h1></div>
+</div>
+{{if $v.Err}}<div class="flash error" role="alert">{{$v.Err}}</div>{{end}}
+{{with $v.Upload}}
+<section class="panel">
+  <h2>Archive</h2>
+  <dl class="props">
+    <dt>File</dt><dd class="mono wrap">{{.FileName}} <span class="muted">({{size .Size}})</span></dd>
+    {{with .Archive}}<dt>Format</dt><dd>{{if eq .Format "oci"}}OCI image layout{{else}}docker save{{end}}</dd>{{end}}
+    {{with $v.Platform}}<dt>Runtime platform</dt><dd class="mono">{{.}}</dd>{{end}}
+  </dl>
+  {{if $v.Reading}}{{template "image_import_reading" $v}}{{end}}
+  {{if .Archive}}{{if .Archive.Skipped}}<p class="footnote">The archive also holds {{.Archive.Skipped}} signatures, attestations or other artifacts. A container runtime cannot store them, so they are left out.</p>{{end}}{{end}}
+</section>
+{{if $v.Rows}}
+<section class="panel">
+  <h2>Images</h2>
+  <form id="image-import-form" method="post" action="/images/import/{{.ID}}" class="stack">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <div class="table-wrap"><table class="import-images">
+      <thead><tr><th class="check">Import</th><th>Image in the archive</th><th>Platform</th><th class="num">Size</th><th>Import as</th></tr></thead>
+      <tbody>
+      {{range $row := $v.Rows}}
+        <tr>
+          <td class="check"><input type="checkbox" name="sel_{{.Index}}" {{if .Selected}}checked{{end}} aria-label="Import image {{inc .Index}}"></td>
+          <td class="names">
+            {{range .Image.Names}}<div class="mono">{{.}}</div>{{else}}<span class="muted">no name</span>{{end}}
+          </td>
+          <td>
+            {{if gt (len .Image.Variants) 1}}
+            <select name="platform_{{.Index}}" aria-label="Platform of image {{inc .Index}}">
+              {{range .Image.Variants}}<option value="{{.Platform}}" {{if eq .Platform $row.Platform}}selected{{end}}>{{or .Platform "unknown"}}</option>{{end}}
+            </select>
+            {{else}}<input type="hidden" name="platform_{{.Index}}" value="{{.Platform}}"><span class="mono">{{or .Platform "unknown"}}</span>{{end}}
+            {{if not .Native}}<div class="small"><span class="badge warn">not {{$v.Platform}}</span> <span class="muted">runs only with emulation</span></div>{{end}}
+            {{if .Image.Incomplete}}<div class="small muted">{{.Image.Incomplete}} more not in the archive</div>{{end}}
+          </td>
+          <td class="num small">{{size .Size}}</td>
+          <td>
+            <textarea name="tags_{{.Index}}" rows="{{.Lines}}" autocomplete="off" spellcheck="false" aria-label="Names to import image {{inc .Index}} under">{{.Tags}}</textarea>
+            {{with .Moves}}<div class="small"><span class="badge warn">exists</span> <span class="muted">{{join . ", "}} will point to the imported image</span></div>{{end}}
+            {{with .Same}}<div class="small"><span class="badge info">already here</span> <span class="muted">{{join . ", "}} is this image</span></div>{{end}}
+            {{with .Err}}<div class="small error-text" role="alert">{{.}}</div>{{end}}
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+    <p class="hint">One name per line, e.g. <code>myapp:1.0</code> or <code>registry.example.com/team/myapp:1.0</code>; without a tag it is <code>latest</code>. A name that exists moves to the imported image; containers keep running the old one until they are recreated.</p>
+    <div class="actions start">
+      <button type="submit" class="primary">Import</button>
+      <button type="submit" class="danger" form="image-import-discard">Discard upload</button>
+    </div>
+  </form>
+</section>
+{{else if not $v.Reading}}
+<div class="actions start"><button type="submit" class="danger" form="image-import-discard">Discard upload</button></div>
+{{end}}
+<form id="image-import-discard" method="post" action="/images/import/{{.ID}}/discard" data-confirm="Discard the uploaded archive?">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+</form>
+{{else}}
+<section class="panel">
+  <h2>From a file</h2>
+  <p class="muted import-lead">Import images without a registry, from an archive written by <code>docker save</code>, <code>podman save</code>, <code>skopeo copy</code>, <code>nerdctl save</code>, <code>ctr images export</code> or <code>crane pull</code>.</p>
+  <form method="post" action="/images/import/upload" class="stack" data-image-upload>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="flash error" role="alert" data-upload-error hidden></div>
+    <label class="field">
+      <span class="field-label">Image archive <span class="req" aria-hidden="true">*</span></span>
+      <input type="file" name="file" accept=".tar,.gz,.tgz,.zst,.tzst,.xz,.txz,.bz2,.tbz,.tbz2,application/x-tar" required>
+      <small class="hint">A tar in the docker save or OCI layout format, plain or compressed with gzip, zstd, xz or bzip2. After the upload you choose which images to import and under which names.</small>
+    </label>
+    <div class="upload-progress" data-upload-progress hidden>
+      <progress max="1"></progress>
+      <span class="small muted" data-upload-status></span>
+    </div>
+    <div class="actions start">
+      <button type="submit" class="primary">Upload</button>
+      <button type="button" data-upload-cancel hidden>Cancel</button>
+    </div>
+    <noscript><p class="error-text">The upload needs JavaScript.</p></noscript>
+  </form>
+</section>
+{{with $v.Waiting}}
+<section class="panel">
+  <h2>Uploaded archives</h2>
+  <div class="table-wrap"><table class="import-uploads">
+    <thead><tr><th>File</th><th class="num">Size</th><th>Uploaded</th><th></th></tr></thead>
+    <tbody>
+    {{range .}}
+      <tr>
+        <td class="mono wrap">{{if .Complete}}<a href="/images/import/{{.ID}}">{{.FileName}}</a>{{else}}{{.FileName}} <span class="badge warn">incomplete</span>{{end}}</td>
+        <td class="num">{{size .Size}}</td>
+        <td>{{datetime .Started}}</td>
+        <td class="actions">
+          <form method="post" action="/images/import/{{.ID}}/discard" data-confirm="Discard the uploaded archive {{.FileName}}?">
+            <input type="hidden" name="csrf" value="{{$.CSRF}}">
+            <button type="submit" class="danger">Discard</button>
+          </form>
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table></div>
+  <p class="footnote">Only you see them. They are removed 24 hours after the upload.</p>
+</section>
+{{end}}
+{{end}}
+{{end}}

@@ -13,7 +13,7 @@ import (
 // ---- activity ----
 //
 // The Events tab of the System section (/system/events) lists what
-// was done through ContainerUI recently, by any user: image pulls,
+// was done through ContainerUI recently, by any user: image pulls and imports,
 // compose actions, container recreates and volume restores run as
 // background jobs, the other actions run within the request (as a job
 // from beginActivity to finish). The jobs manager keeps the newest
@@ -24,6 +24,7 @@ import (
 // Job kinds of the recorded actions.
 const (
 	pullJobKind      = "pull"
+	importJobKind    = "import"
 	imageJobKind     = "image"
 	volumeJobKind    = "volume"
 	networkJobKind   = "network"
@@ -34,6 +35,7 @@ const (
 // activityKinds are the job kinds the Events tab lists, with their labels.
 var activityKinds = []struct{ Kind, Label string }{
 	{pullJobKind, "Image pull"},
+	{importJobKind, "Image import"},
 	{imageJobKind, "Image"},
 	{volumeJobKind, "Volume"},
 	{networkJobKind, "Network"},
@@ -271,7 +273,7 @@ type toastEntry struct {
 
 // refreshKinds are the job kinds whose end changes the containers, images
 // and compose views, which reload when a poll sees one finish.
-var refreshKinds = []string{pullJobKind, composeJobKind, jobRecreate}
+var refreshKinds = []string{pullJobKind, importJobKind, composeJobKind, jobRecreate}
 
 // handleToasts renders the toasts of the user's activity entries that
 // began in this session and run, or finished less than toastLife ago:

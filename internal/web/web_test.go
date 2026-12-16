@@ -77,6 +77,7 @@ func newEnvWith(t *testing.T, opt func(*Options)) *env {
 	o := Options{
 		Runtime: rt, Users: users, Sessions: auth.NewSessions(time.Hour, time.Hour), Jobs: jm, ComposeDir: composeDir,
 		VolumeUploadDir: filepath.Join(t.TempDir(), "uploads"),
+		ImageUploadDir:  filepath.Join(t.TempDir(), "image-uploads"),
 		WarmInterval:    -1, // deterministic: no background warm-ups
 		Logger:          slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		HostLog:         &fakeSysLog{},

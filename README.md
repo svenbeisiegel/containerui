@@ -144,7 +144,9 @@ Features:
 - **Images**: pull (with live progress), tag, delete / force delete,
   *Prune images* (`image prune --all --force`: removes every image no
   container, running or stopped, uses; `--force` only skips the CLI's
-  confirmation prompt)
+  confirmation prompt). **Import** (docker, podman and wslc, see
+  [Image import](#image-import)): upload an image archive, for hosts that
+  cannot reach a registry
 - **Volumes**: list (with the containers using each volume), create (name,
   driver — `guest`/`vhd` for wslc, `local` for docker/podman — driver options, labels), delete, prune
   (optionally including unused named volumes, `--all`) and a detail page with
@@ -423,6 +425,7 @@ The default file is [internal/config/default.yaml](internal/config/default.yaml)
 | `runtime.compose_path` | — | A standalone compose binary (`docker-compose`, `podman-compose`); empty = detect, see [Compose](#compose) |
 | `runtime.compose_timeout` | `30m` | Timeout for compose up/down/pull/start/stop |
 | `runtime.compose_dir` | `compose` | Folder for the compose files deployed through the UI (relative to the config file) |
+| `runtime.image_upload_dir` | `""` | Folder where uploaded image archives wait until they are imported (relative to the config file), see [Image import](#image-import); empty = `image-uploads` next to `runtime.compose_dir` |
 | `registry.check_updates` | `true` | Check registries for newer images, see *Image updates* above |
 | `registry.check_interval` | `30m` | How often all local images are checked (at least `1m`) |
 | `registry.timeout` | `10s` | Timeout per registry request |
@@ -460,7 +463,50 @@ differ:
 | IPv6 networks | — | `--ipv6` | `--ipv6` |
 | Container alias on connect | `--network-alias` | `--alias` | `--alias` |
 | Attach to a container | — (not verified yet) | yes | yes |
+| Image import | `image load --input` (not verified yet) | `image load` | `image load` |
 | `--session` | yes | — | — |
+
+## Image import
+
+For hosts without access to a registry: **Images → Import** takes an image
+archive that was written on another machine, shows which images are in it,
+and loads the ones you choose. For each image you pick the platform (the
+engine's own is preselected) and the tags it gets; an image that has no
+build for the engine's platform starts unticked. A tag that already exists
+moves to the imported image. The import runs in the background and reports
+in the activity side bar.
+
+| Archive | Written by |
+|---|---|
+| docker archive (`manifest.json`) | `docker save`, `podman save`, `skopeo copy … docker-archive:`, `crane pull`, the image bundles of k3s and RKE2 |
+| OCI layout (`oci-layout`, `index.json`) | `docker save` 25 and later, `podman save --format oci-archive`, `skopeo copy … oci-archive:`, `buildah push … oci-archive:`, `ctr images export`, `nerdctl save`, a tarred `crane pull --format oci` |
+
+Archives may hold several images and platforms, and may be plain or
+compressed with gzip, zstd, xz or bzip2; the content decides, not the file
+name. On the machine with access, for example:
+
+```bash
+docker save alpine:3.22 busybox:stable | gzip > images.tar.gz
+```
+
+Not images, and refused with an explanation: the file system of a container
+(`docker export`), zip files, SIF and squashfs images, `skopeo` `dir:`
+copies and archives from Docker before 1.10. Signatures and attestations
+are skipped, as the engines do not load them.
+
+The file is uploaded in pieces of 8 MiB, so a dropped connection only
+repeats a piece, and smaller ones behind a proxy with a lower limit (down to
+1 MiB). It waits in `runtime.image_upload_dir`, only for the user who
+uploaded it, until it is imported or discarded, at most 24 hours. While an
+archive is unpacked, that folder briefly needs about twice its size, more if
+it is compressed.
+
+Importing `busybox:stable` this way also makes
+[volume backup](#volume-backup-and-restore) and the
+[file browser](#volume-file-browser) work offline, as both run in that image.
+
+With `runtime.driver: kubernetes` there is no import. On wslc it is not
+verified yet.
 
 ## Volume backup and restore
 
@@ -763,6 +809,7 @@ internal/runtime       Runtime interface, domain types, validation, driver regis
   fake/                in-memory driver for tests and demos
 internal/auth          bcrypt users, Linux PAM sign-in, sessions, CSRF, login throttling
 internal/compose       compose file checks, stored files, grouping by labels, rebuilding a file
+internal/imagearchive  reading uploaded image archives, writing one image for the engine
 internal/jobs          background jobs (image pulls, compose operations, recreates) with progress
 internal/registry      registry API client: digests, tags, auth-file logins, update check
 internal/updates       background update check of all local images and the containers using them

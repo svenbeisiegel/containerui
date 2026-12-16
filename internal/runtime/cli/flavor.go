@@ -34,6 +34,13 @@ type Flavor struct {
 	// volume backup and restore use with a helper container.
 	volumeArchive bool
 
+	// imageLoad: "image load" reads an image archive, from stdin or, with
+	// imageLoadFile, only from the file given with --input.
+	imageLoad     bool
+	imageLoadFile bool
+	// imageLoadLayout: see runtime.Capabilities.ImageLoadLayout.
+	imageLoadLayout bool
+
 	networkDrivers []string
 	networkIPv6    bool
 	// aliasFlag is the network connect option for a container alias.
@@ -76,24 +83,30 @@ var (
 		// --attach" (with --sig-proxy and --detach-keys) and enable attach.
 		// TODO: verify "wslc container run --rm -i" with piped stdin and
 		// stdout and enable volumeArchive.
+		// TODO: verify "wslc image load --input <file>": it is enabled, but
+		// assumed from the docker CLI and not tested yet.
+		imageLoad:     true,
+		imageLoadFile: true,
 	}
 	Docker = &Flavor{
 		Name:   "docker",
 		Binary: "docker",
 		// Asks the daemon, so it also fails when the daemon is down.
-		versionArgs:    []string{"version", "--format", "{{.Server.Version}}"},
-		verbs:          map[string]string{"list": "ls", "remove": "rm"},
-		textKind:       englishKind,
-		volumeDrivers:  []string{"local"},
-		pruneAnonymous: true,
-		networkDrivers: []string{"bridge", "macvlan", "ipvlan", "overlay"},
-		networkIPv6:    true,
-		aliasFlag:      "--alias",
-		createOptions:  runtime.AllOptions(),
-		stats:          true,
-		attach:         true,
-		volumeArchive:  true,
-		compose:        []composeCandidate{{plugin: true}, {binary: "docker-compose"}},
+		versionArgs:     []string{"version", "--format", "{{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}"},
+		verbs:           map[string]string{"list": "ls", "remove": "rm"},
+		textKind:        englishKind,
+		volumeDrivers:   []string{"local"},
+		pruneAnonymous:  true,
+		networkDrivers:  []string{"bridge", "macvlan", "ipvlan", "overlay"},
+		networkIPv6:     true,
+		aliasFlag:       "--alias",
+		createOptions:   runtime.AllOptions(),
+		stats:           true,
+		attach:          true,
+		volumeArchive:   true,
+		imageLoad:       true,
+		imageLoadLayout: true,
+		compose:         []composeCandidate{{plugin: true}, {binary: "docker-compose"}},
 	}
 	Podman = &Flavor{
 		Name:          "podman",
@@ -112,7 +125,10 @@ var (
 		attach:         true,
 		startSigProxy:  true,
 		volumeArchive:  true,
-		compose:        []composeCandidate{{plugin: true}, {binary: "podman-compose"}},
+		// podman gets docker save's form alone (no imageLoadLayout): it names
+		// the images of an OCI archive by rules of its own.
+		imageLoad: true,
+		compose:   []composeCandidate{{plugin: true}, {binary: "podman-compose"}},
 	}
 )
 

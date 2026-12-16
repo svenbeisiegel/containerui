@@ -314,6 +314,7 @@ func run(o serveOptions, stop <-chan struct{}) error {
 
 		ComposeDir:      cfg.Resolve(cfg.Runtime.ComposeDir),
 		VolumeUploadDir: cfg.VolumeUploadDir(),
+		ImageUploadDir:  cfg.ImageUploadDir(),
 		Events:          evStore,
 		Updates:         scanner,
 

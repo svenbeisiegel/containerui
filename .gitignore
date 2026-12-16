@@ -13,5 +13,7 @@
 /activity.json
 # Uploaded volume backups of a local run (runtime.volume_upload_dir).
 /volume-uploads/
+# Uploaded image archives of a local run (runtime.image_upload_dir).
+/image-uploads/
 # Two-factor secrets of a local run (server.mfa_file).
 /mfa.json

@@ -60,6 +60,11 @@ type Runtime struct {
 	NoVolumeBackup bool
 	// NoVolumeFiles hides the volume file browser (Capabilities.VolumeFiles).
 	NoVolumeFiles bool
+	// NoImageLoad hides the import of images (Capabilities.ImageLoad).
+	NoImageLoad bool
+	// LoadErr, if set and returning an error, makes LoadImage fail for an
+	// image with the tag.
+	LoadErr func(tag string) error
 	// InspectErr, if set and returning an error, makes InspectContainer
 	// fail with it, e.g. a container renamed between a list and an inspect.
 	InspectErr func(id string) error
@@ -135,7 +140,8 @@ func (f *Runtime) Name() string { return "fake" }
 func (f *Runtime) Capabilities() runtime.Capabilities {
 	c := runtime.Capabilities{Restart: true, Inspect: true, Pull: true, Tag: true, Volumes: true, Networks: true, Terminal: true, Attach: true, Logs: true,
 		VolumeDrivers: volumeDrivers, PruneAnonymous: true, NetworkDrivers: networkDrivers, NetworkIPv6: true, Stats: !f.NoStats,
-		CreateOptions: runtime.AllOptions(), VolumeBackup: !f.NoVolumeBackup, VolumeFiles: !f.NoVolumeFiles}
+		CreateOptions: runtime.AllOptions(), VolumeBackup: !f.NoVolumeBackup, VolumeFiles: !f.NoVolumeFiles,
+		ImageLoad: !f.NoImageLoad, ImageLoadLayout: true}
 	if f.NoNetworks {
 		c.Networks = false
 	}
@@ -148,7 +154,7 @@ func (f *Runtime) Capabilities() runtime.Capabilities {
 func (f *Runtime) Info(context.Context) (runtime.Info, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return runtime.Info{Driver: "fake", Version: "0.0.0"}, f.Err
+	return runtime.Info{Driver: "fake", Version: "0.0.0", Platform: "linux/amd64"}, f.Err
 }
 
 func (f *Runtime) find(id string) (*runtime.Container, error) {

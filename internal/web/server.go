@@ -79,6 +79,9 @@ type Options struct {
 	// VolumeUploadDir keeps uploaded volume backups until they are
 	// restored; empty disables volume restore.
 	VolumeUploadDir string
+	// ImageUploadDir keeps uploaded image archives until they are imported;
+	// empty disables image import.
+	ImageUploadDir string
 }
 
 // favicon is the first of these files present in static/. favicon.svg ships
@@ -121,6 +124,7 @@ type Server struct {
 	events   *events.Store    // nil: no Events page
 	updates  *updates.Scanner // nil: no image updates
 	uploads  *uploadStore     // nil: no volume restore
+	imports  *importStore     // nil: no image import
 
 	terminals  atomic.Int32 // open terminal connections
 	logStreams atomic.Int32 // open live log streams
@@ -142,11 +146,15 @@ func New(o Options) (*Server, error) {
 		}
 		o.WarmInterval = -1 // nothing to warm up
 		o.VolumeUploadDir = ""
+		o.ImageUploadDir = ""
 		s.store = compose.Store{}
 	}
 	if o.VolumeUploadDir != "" {
 		s.uploads = &uploadStore{dir: o.VolumeUploadDir}
 		s.uploads.sweep(time.Now())
+	}
+	if o.ImageUploadDir != "" {
+		s.imports = newImportStore(o.ImageUploadDir)
 	}
 	if s.hostlog == nil {
 		s.hostlog = hostlog.New()
@@ -200,7 +208,7 @@ func (s *Server) Close() {
 }
 
 func (s *Server) parseTemplates() error {
-	pages := []string{"login", "login_mfa", "login_mfa_setup", "account", "dashboard", "containers", "container_choose", "container_import", "container_new", "container_detail", "images", "image_detail", "image_pull", "volumes", "volume_choose", "volume_new", "volume_detail", "volume_restore", "volume_files", "volume_edit", "compose", "compose_new", "compose_detail", "networks", "network_new", "network_detail", "system", "system_usage", "system_logs", "system_events",
+	pages := []string{"login", "login_mfa", "login_mfa_setup", "account", "dashboard", "containers", "container_choose", "container_import", "container_new", "container_detail", "images", "image_detail", "image_pull", "image_import", "volumes", "volume_choose", "volume_new", "volume_detail", "volume_restore", "volume_files", "volume_edit", "compose", "compose_new", "compose_detail", "networks", "network_new", "network_detail", "system", "system_usage", "system_logs", "system_events",
 		"kube_dashboard", "kube_workloads", "kube_workload", "kube_pods", "kube_pod", "kube_services", "kube_service", "kube_storage", "kube_pvc", "kube_nodes", "kube_node", "kube_cluster_events"}
 	for _, p := range pages {
 		t, err := template.New(p).Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/partials.html", "templates/kube_partials.html", "templates/"+p+".html")
@@ -311,6 +319,13 @@ func (s *Server) registerRuntimeRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /partials/images", s.handleImagesPartial)
 	m.HandleFunc("GET /images/pull", s.handleImagePullPage)
 	m.HandleFunc("POST /images/pull", s.handleImagePull)
+	m.HandleFunc("GET /images/import", s.handleImageImportPage)
+	m.HandleFunc("POST /images/import/upload", s.handleImageImportStart)
+	m.HandleFunc("PUT /images/import/upload/{id}", s.handleImageImportChunk)
+	m.HandleFunc("GET /images/import/{id}", s.handleImageImportReview)
+	m.HandleFunc("GET /partials/images/import/{id}", s.handleImageImportReading)
+	m.HandleFunc("POST /images/import/{id}", s.handleImageImport)
+	m.HandleFunc("POST /images/import/{id}/discard", s.handleImageImportDiscard)
 	m.HandleFunc("POST /images/check-updates", s.handleImageCheckUpdates)
 	m.HandleFunc("POST /images/tag", s.handleImageTag)
 	m.HandleFunc("POST /images/delete", s.handleImageDelete)
@@ -508,7 +523,8 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		next.ServeHTTP(rec, r)
 		// Polling endpoints are noisy; log them at debug level.
 		level := slog.LevelInfo
-		if r.Method == http.MethodGet && (strings.HasPrefix(r.URL.Path, "/partials/") || strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/login/warm") {
+		if r.Method == http.MethodGet && (strings.HasPrefix(r.URL.Path, "/partials/") || strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/login/warm") ||
+			r.Method == http.MethodPut && rec.status < 300 { // a chunk of an upload
 			level = slog.LevelDebug
 		}
 		s.log.Log(r.Context(), level, "http", "method", r.Method, "path", r.URL.Path, "status", rec.status, "duration", time.Since(start).Round(time.Millisecond), "remote", r.RemoteAddr)

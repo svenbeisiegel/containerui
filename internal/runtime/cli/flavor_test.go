@@ -43,12 +43,12 @@ func TestDockerArgsAndParsing(t *testing.T) {
 		t.Errorf("prune args = %q", got)
 	}
 
-	r.stdout = "27.3.1\n"
+	r.stdout = "27.3.1 linux/arm64\n"
 	info, err := d.Info(context.Background())
-	if err != nil || info.Driver != "docker" || info.Version != "27.3.1" {
+	if err != nil || info.Driver != "docker" || info.Version != "27.3.1" || info.Platform != "linux/arm64" {
 		t.Errorf("info = %+v, %v", info, err)
 	}
-	if got := r.last(); got != "version --format {{.Server.Version}}" {
+	if got := r.last(); got != "version --format {{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}" {
 		t.Errorf("version args = %q", got)
 	}
 	caps := d.Capabilities()

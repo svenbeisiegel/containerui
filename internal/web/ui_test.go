@@ -190,7 +190,7 @@ func TestPageHeaders(t *testing.T) {
 		"/":           {"Refresh"},
 		"/containers": {"Start", "Stop", "Restart", "Create", "Refresh"},
 		"/compose":    {"Start", "Stop", "Restart", "Create", "Refresh"},
-		"/images":     {"Delete", "Prune", "Pull", "Refresh"},
+		"/images":     {"Delete", "Prune", "Import", "Pull", "Refresh"},
 		"/volumes":    {"Delete", "Prune", "Backup", "Create", "Refresh"},
 		"/networks":   {"Delete", "Prune", "Create", "Refresh"},
 	} {

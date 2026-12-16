@@ -149,6 +149,13 @@
 {{define "head_actions_close"}}</div>{{end}}
 
 {{/* back_button: the first item of a sub-page's title row; expects the href. */}}
+{{/* image_import_reading: how far an uploaded image archive is read. The
+     poll ends with a redirect to the page that shows what is in it. */}}
+{{define "image_import_reading"}}<div class="upload-progress" hx-get="/partials/images/import/{{.Upload.ID}}" hx-trigger="every 1s" hx-swap="outerHTML">
+  <progress max="100" value="{{.Percent}}" aria-label="Reading the archive"></progress>
+  <span class="small muted">Reading the archive… {{.Percent}} %</span>
+</div>{{end}}
+
 {{define "back_button"}}<a class="button icon-only" href="{{.}}" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19 12H5M11 18l-6-6 6-6"/></svg></a>{{end}}
 
 {{/* Row action menus: a ⋮ button in a table row opens the row's actions

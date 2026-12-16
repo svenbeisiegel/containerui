@@ -68,6 +68,10 @@ runtime:
   # Uploaded backups wait here until they are restored (at most 24 hours).
   # Empty = volume-uploads next to the compose folder.
   volume_upload_dir: ""
+  # Uploaded image archives (Images, Import) wait here until they are
+  # imported, unpacked, at most 24 hours. Empty = image-uploads next to the
+  # compose folder.
+  image_upload_dir: ""
 
 # runtime.driver kubernetes (Linux): the cluster's API server. The
 # kubeconfig needs a client certificate or token (exec plugins are not

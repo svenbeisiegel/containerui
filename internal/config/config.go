@@ -114,6 +114,9 @@ type Runtime struct {
 	// VolumeUploadDir keeps uploaded volume backups until they are
 	// restored; empty = volume-uploads next to the compose folder.
 	VolumeUploadDir string `yaml:"volume_upload_dir"`
+	// ImageUploadDir keeps uploaded image archives until they are imported;
+	// empty = image-uploads next to the compose folder.
+	ImageUploadDir string `yaml:"image_upload_dir"`
 
 	// WSLC is the pre-1.1 layout (runtime.wslc.*), still accepted and
 	// folded into the fields above.
@@ -558,14 +561,24 @@ func (c *Config) MFAPath() string {
 // are restored: runtime.volume_upload_dir, or volume-uploads in the folder
 // that holds the compose folder (like ActivityFile).
 func (c *Config) VolumeUploadDir() string {
-	if c.Runtime.VolumeUploadDir != "" {
-		return c.Resolve(c.Runtime.VolumeUploadDir)
+	return c.uploadDir(c.Runtime.VolumeUploadDir, "volume-uploads")
+}
+
+// ImageUploadDir is the folder uploaded image archives wait in until they
+// are imported: runtime.image_upload_dir, or image-uploads in that folder.
+func (c *Config) ImageUploadDir() string {
+	return c.uploadDir(c.Runtime.ImageUploadDir, "image-uploads")
+}
+
+func (c *Config) uploadDir(configured, name string) string {
+	if configured != "" {
+		return c.Resolve(configured)
 	}
 	compose := c.Runtime.ComposeDir
 	if compose == "" {
 		compose = "compose"
 	}
-	return filepath.Join(filepath.Dir(c.Resolve(compose)), "volume-uploads")
+	return filepath.Join(filepath.Dir(c.Resolve(compose)), name)
 }
 
 // Resolve returns p made absolute relative to the config directory.

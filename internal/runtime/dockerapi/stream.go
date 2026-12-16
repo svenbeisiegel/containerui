@@ -189,8 +189,9 @@ func pullQuery(ref string) url.Values {
 	return url.Values{"fromImage": {repo}, "tag": {tag}}
 }
 
-// pullMessage is one line of the JSON progress stream of a pull.
+// pullMessage is one line of the JSON progress stream of a pull or a load.
 type pullMessage struct {
+	Stream      string `json:"stream"` // plain output, of a load
 	Status      string `json:"status"`
 	ID          string `json:"id"`
 	Progress    string `json:"progress"`
@@ -207,6 +208,44 @@ func (d *Driver) apiPull(ctx context.Context, ref string, header http.Header, pr
 		return opError(op, err)
 	}
 	defer body.Close()
+	return d.readProgress(ctx, op, body, progress)
+}
+
+// LoadImage loads an image archive through the API. The CLI takes over only
+// when the daemon cannot be reached, before anything of r was read.
+func (d *Driver) LoadImage(ctx context.Context, r io.Reader, progress func(string)) error {
+	if progress == nil {
+		progress = func(string) {}
+	}
+	ctx, cancel := context.WithTimeout(ctx, d.pullTimeout)
+	defer cancel()
+	_, err := try(d.fb, ctx, onDial, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, d.apiLoad(ctx, r, progress)
+	}, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, d.Driver.LoadImage(ctx, r, progress)
+	})
+	return err
+}
+
+func (d *Driver) apiLoad(ctx context.Context, r io.Reader, progress func(string)) error {
+	const op = "image load"
+	// NopCloser: a failed dial must not close r, which the CLI reads then.
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/images/load", io.NopCloser(r))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-tar")
+	resp, err := d.api.send(req)
+	if err != nil {
+		return opError(op, err)
+	}
+	defer resp.Body.Close()
+	return d.readProgress(ctx, op, resp.Body, progress)
+}
+
+// readProgress reads the JSON progress stream of a pull or a load, which
+// also says whether it failed.
+func (d *Driver) readProgress(ctx context.Context, op string, body io.Reader, progress func(string)) error {
 	dec := json.NewDecoder(bufio.NewReader(body))
 	for {
 		var m pullMessage
@@ -223,6 +262,10 @@ func (d *Driver) apiPull(ctx context.Context, ref string, header http.Header, pr
 				msg = m.ErrorDetail.Message
 			}
 			return &runtime.CommandError{Op: op, Output: msg, Kind: cli.ErrorKind(msg)}
+		}
+		if line := strings.TrimSpace(m.Stream); line != "" {
+			progress(line)
+			continue
 		}
 		// Like the CLI without a terminal: no progress bars, only the
 		// steps ("abc123: Pull complete").

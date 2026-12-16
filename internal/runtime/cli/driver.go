@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	goruntime "runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -120,7 +121,8 @@ func (d *Driver) Capabilities() runtime.Capabilities {
 	c := runtime.Capabilities{Restart: true, Inspect: true, Pull: true, Tag: true, Volumes: true, Networks: true, Terminal: true, Logs: true,
 		VolumeDrivers: d.flavor.volumeDrivers, PruneAnonymous: d.flavor.pruneAnonymous,
 		NetworkDrivers: d.flavor.networkDrivers, NetworkIPv6: d.flavor.networkIPv6, Stats: d.flavor.stats,
-		CreateOptions: d.flavor.createOptions, Attach: d.flavor.attach, VolumeBackup: d.flavor.volumeArchive, VolumeFiles: d.flavor.volumeArchive}
+		CreateOptions: d.flavor.createOptions, Attach: d.flavor.attach, VolumeBackup: d.flavor.volumeArchive, VolumeFiles: d.flavor.volumeArchive,
+		ImageLoad: d.flavor.imageLoad, ImageLoadLayout: d.flavor.imageLoadLayout}
 	if d.compose != nil {
 		c.Compose, c.ComposeVersion = true, d.compose.name+" "+d.compose.version
 	}
@@ -160,7 +162,13 @@ func (d *Driver) Info(ctx context.Context) (runtime.Info, error) {
 	}
 	v := strings.TrimSpace(string(normalize(out)))
 	v = strings.TrimSpace(strings.TrimPrefix(v, "wslc"))
-	return runtime.Info{Driver: d.Name(), Version: v}, nil
+	// Only docker tells the platform of its daemon here; the others run
+	// Linux on this machine's architecture.
+	platform := "linux/" + goruntime.GOARCH
+	if version, p, ok := strings.Cut(v, " "); ok && d.flavor == Docker {
+		v, platform = version, p
+	}
+	return runtime.Info{Driver: d.Name(), Version: v, Platform: platform}, nil
 }
 
 func (d *Driver) ListContainers(ctx context.Context, opts runtime.ListContainersOpts) ([]runtime.Container, error) {

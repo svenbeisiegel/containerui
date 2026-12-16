@@ -99,6 +99,15 @@ type VolumeArchiver interface {
 	ImportVolume(ctx context.Context, name string, r io.Reader, replace bool) error
 }
 
+// ImageLoader is implemented by drivers that can load an image from an
+// archive. Capabilities.ImageLoad reports whether it works for this runtime.
+type ImageLoader interface {
+	// LoadImage loads the image archive r holds, an uncompressed tar as
+	// imagearchive.Write writes it, and reports the runtime's output. r is
+	// not necessarily read to its end when loading fails.
+	LoadImage(ctx context.Context, r io.Reader, progress func(line string)) error
+}
+
 // VolumeEntry is a file, folder or link in a volume.
 type VolumeEntry struct {
 	Name    string      // base name; the path given for ReadVolumeFile and WriteVolumeFile
@@ -197,6 +206,12 @@ type Capabilities struct {
 	// VolumeBackup: the driver implements VolumeArchiver (backup and
 	// restore of volume content).
 	VolumeBackup bool
+	// ImageLoad: the driver implements ImageLoader (import of images from
+	// an uploaded archive).
+	ImageLoad bool
+	// ImageLoadLayout: LoadImage takes an OCI layout beside docker save's
+	// manifest.json, with which an image can keep its digest.
+	ImageLoadLayout bool
 	// VolumeFiles: the driver implements VolumeBrowser (file browser and
 	// editor for volume content).
 	VolumeFiles bool
@@ -246,6 +261,9 @@ type LogsOpts struct {
 type Info struct {
 	Driver  string
 	Version string
+	// Platform is what the runtime runs natively, e.g. linux/arm64. It may
+	// be in a VM, so it need not be the platform of this host.
+	Platform string
 }
 
 type ListContainersOpts struct {

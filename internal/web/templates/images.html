@@ -13,6 +13,7 @@
       </form>
     </details>
     {{template "images_scan" .Data.Images}}
+    {{if .Caps.ImageLoad}}<a class="button" href="/images/import" title="Import images from an uploaded archive (docker save)">{{template "bl" (dict "I" "upload" "L" "Import")}}</a>{{end}}
     {{if .Caps.Pull}}<a class="button primary" href="/images/pull" title="Pull an image from a registry">{{template "bl" (dict "I" "pull" "L" "Pull")}}</a>{{end}}
     {{template "refresh_button" (dict "Href" "/images" "Get" "/partials/images" "Target" "#images")}}
   {{template "head_actions_close"}}

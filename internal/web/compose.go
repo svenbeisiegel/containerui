@@ -48,6 +48,9 @@ func (s *Server) caps() runtime.Capabilities {
 	if _, ok := s.rt.(runtime.VolumeBrowser); !ok {
 		c.VolumeFiles = false
 	}
+	if _, ok := s.rt.(runtime.ImageLoader); !ok || s.imports == nil {
+		c.ImageLoad = false
+	}
 	return c
 }
 

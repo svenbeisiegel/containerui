@@ -1187,6 +1187,14 @@ th.check, td.check { width: 1%; white-space: nowrap; }
 .upload-progress { display: flex; flex-direction: column; gap: .35rem; }
 .upload-progress progress { width: 100%; accent-color: var(--accent); }
 
+/* ---------- image import (image_import.html) ---------- */
+table.import-images td { vertical-align: top; }
+/* field-sizing: a long name wraps and stays whole. */
+table.import-images textarea { width: 100%; min-width: 16rem; min-height: 0; overflow-wrap: anywhere; field-sizing: content; }
+table.import-images select { min-width: 9rem; }
+table.import-images .names { overflow-wrap: anywhere; }
+table.import-uploads td:first-child { min-width: 12rem; }
+
 /* ---------- volume files (volume_files.html, volume_edit.html) ---------- */
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 .75rem; font-size: .9rem; }
 .crumbs span { color: var(--muted); }
